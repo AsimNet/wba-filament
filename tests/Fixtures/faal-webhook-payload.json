@@ -1,0 +1,26 @@
+{
+    "data": [
+        {
+            "message_id": "faal-delivered-1",
+            "user_id": "966500000001",
+            "is_delivered": 1
+        },
+        {
+            "message_id": "faal-failed-1",
+            "user_id": "966500000002",
+            "is_delivered": 2,
+            "error_code": "E_UNDELIVERABLE",
+            "error": "Subscriber unreachable"
+        },
+        {
+            "id": 9001,
+            "type": "in",
+            "msg_type": "text",
+            "content": "مرحبا، أحتاج مساعدة",
+            "sender_id": "f12u345",
+            "phone": "966500000003",
+            "name": "Khalid",
+            "ts": 1700000000
+        }
+    ]
+}
