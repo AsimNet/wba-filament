@@ -68,6 +68,10 @@ class WbaPlugin implements Plugin
 
     public function register(Panel $panel): void
     {
+        if ($this->credentialsResolver !== null) {
+            config(['wba.tenant.credentials_resolver' => $this->credentialsResolver]);
+        }
+
         $resources = [];
         $pages = [];
         $widgets = [];

@@ -115,8 +115,17 @@ return [
     */
     'tenant' => [
         'enabled' => env('WBA_TENANT_ENABLED', true),
-        'credentials_resolver' => null, // Class that implements CredentialsResolverContract
-        'settings_class' => \App\Settings\ServicesSettings::class,
+
+        // Class implementing \Asimnet\WbaFilament\Contracts\CredentialsResolverContract.
+        // Resolves API credentials per request/tenant. Can also be set via
+        // WbaPlugin::make()->credentialsResolver(MyResolver::class).
+        'credentials_resolver' => null,
+
+        // Optional settings object (e.g. a Spatie settings class) exposing
+        // whatsappMetaApiUrl / whatsappMetaAppId / whatsappMetaBusinessAccountId /
+        // whatsappMetaPhoneNumberId / whatsappMetaAccessToken properties.
+        // Only consulted when no credentials_resolver is configured.
+        'settings_class' => null,
     ],
 
     /*
@@ -199,6 +208,17 @@ return [
     |
     */
     'contact_resolver' => null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Contact Name Attribute
+    |--------------------------------------------------------------------------
+    |
+    | Attribute on the related (morphed) model that is displayed and searched
+    | as the recipient name in the message log, e.g. 'name' or 'full_name'.
+    |
+    */
+    'contact_name_attribute' => 'name',
 
     /*
     |--------------------------------------------------------------------------

@@ -35,6 +35,9 @@ class WbaServiceProvider extends PackageServiceProvider
                 'create_wba_conversations_table',
                 'add_read_at_to_wba_conversations_table',
                 'create_wba_reactions_table',
+                'create_wba_quick_replies_table',
+                'create_wba_interactive_menus_table',
+                'create_wba_working_hours_table',
             ])
             ->hasTranslations()
             ->hasViews(static::$viewNamespace)

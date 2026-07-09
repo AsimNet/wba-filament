@@ -2,7 +2,6 @@
 
 namespace Asimnet\WbaFilament\Filament\Resources;
 
-use App\Models\User;
 use Asimnet\WbaFilament\Enums\MessageStatus;
 use Asimnet\WbaFilament\Filament\Resources\WbaMessageResource\Pages;
 use Asimnet\WbaFilament\Jobs\SendWbaMessage;
@@ -158,16 +157,23 @@ class WbaMessageResource extends Resource
                     ->searchable()
                     ->copyable(),
 
-                TableColumns\TextColumn::make('messageable.full_name')
+                TableColumns\TextColumn::make('recipient_name')
                     ->label(__('wba-filament::messages.fields.recipient'))
+                    ->state(fn (WbaMessage $record): ?string => $record->messageable?->getAttribute(
+                        config('wba.contact_name_attribute', 'name')
+                    ))
                     ->toggleable(isToggledHiddenByDefault: true)
                     ->searchable(query: function ($query, string $search) {
-                        return $query->where(function ($q) use ($search) {
-                            $q->where('messageable_type', User::class)
-                                ->whereHasMorph('messageable', [User::class], function ($userQuery) use ($search) {
-                                    full_name_filter($userQuery, $search);
-                                    $userQuery->orWhere('family_user_id', $search);
-                                });
+                        $userModel = config('auth.providers.users.model');
+
+                        if (! $userModel || ! class_exists($userModel)) {
+                            return $query;
+                        }
+
+                        $nameAttribute = config('wba.contact_name_attribute', 'name');
+
+                        return $query->whereHasMorph('messageable', [$userModel], function ($userQuery) use ($search, $nameAttribute) {
+                            $userQuery->where($nameAttribute, 'like', "%{$search}%");
                         });
                     }),
 

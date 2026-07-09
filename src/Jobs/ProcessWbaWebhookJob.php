@@ -306,9 +306,4 @@ class ProcessWbaWebhookJob implements ShouldQueue
             ]);
         }
     }
-
-    public function tags(): array
-    {
-        return ['wba', 'wba-webhook'];
-    }
 }
