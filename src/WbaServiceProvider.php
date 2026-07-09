@@ -3,11 +3,13 @@
 namespace Asimnet\WbaFilament;
 
 use Asimnet\WbaFilament\Console\MmLiteStatusCommand;
+use Asimnet\WbaFilament\Console\SimulateActivityCommand;
 use Asimnet\WbaFilament\Http\Controllers\WebhookController;
 use Asimnet\WbaFilament\Services\MetaApiClient;
 use Asimnet\WbaFilament\Services\TemplateSyncService;
 use Asimnet\WbaFilament\Services\WbaService;
 use Asimnet\WbaFilament\Support\InteractiveMenuHandlerRegistry;
+use Asimnet\WbaFilament\Support\SimulatedMetaApi;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -43,6 +45,7 @@ class WbaServiceProvider extends PackageServiceProvider
             ->hasViews(static::$viewNamespace)
             ->hasCommands([
                 MmLiteStatusCommand::class,
+                SimulateActivityCommand::class,
             ])
             ->hasInstallCommand(function (InstallCommand $command) {
                 $command
@@ -80,6 +83,10 @@ class WbaServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
+        if (config('wba.simulate', false)) {
+            SimulatedMetaApi::register();
+        }
+
         $this->registerWebhookRoutes();
         $this->registerBroadcastChannels();
         $this->registerAssets();

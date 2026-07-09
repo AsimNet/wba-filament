@@ -53,6 +53,13 @@ class MetaApiClient
             && ! empty($this->phoneNumberId)
             && ! empty($this->accessToken);
 
+        if (! $this->isConfigured && config('wba.simulate', false)) {
+            $this->businessAccountId = $this->businessAccountId ?: '000000000000000';
+            $this->phoneNumberId = $this->phoneNumberId ?: '000000000000000';
+            $this->accessToken = $this->accessToken ?: 'simulated-access-token';
+            $this->isConfigured = true;
+        }
+
         if (! $this->isConfigured && config('wba.logging.enabled', true)) {
             Log::warning('WBA: API credentials not configured', [
                 'business_account_id_set' => ! empty($this->businessAccountId),

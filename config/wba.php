@@ -18,6 +18,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Simulation Mode
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, no real Meta API calls are made: every Graph API request
+    | is intercepted and answered with realistic sample data (fake wamids,
+    | sample templates, sample analytics), and missing credentials are filled
+    | with placeholders. Combine with the `wba:simulate-activity` command to
+    | generate incoming chat traffic through the real webhook pipeline.
+    | Intended for demos and evaluation — never enable in production.
+    |
+    */
+    'simulate' => env('WBA_SIMULATE', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Webhook Configuration
     |--------------------------------------------------------------------------
     |

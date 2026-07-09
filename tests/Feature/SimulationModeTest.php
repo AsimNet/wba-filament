@@ -1,0 +1,63 @@
+<?php
+
+namespace Asimnet\WbaFilament\Tests\Feature;
+
+use Asimnet\WbaFilament\Models\WbaConversation;
+use Asimnet\WbaFilament\Services\MetaApiClient;
+use Asimnet\WbaFilament\Tests\TestCase;
+
+class SimulationModeTest extends TestCase
+{
+    protected function defineEnvironment($app): void
+    {
+        parent::defineEnvironment($app);
+
+        $app['config']->set('wba.simulate', true);
+        $app['config']->set('wba.business_account_id', null);
+        $app['config']->set('wba.phone_number_id', null);
+        $app['config']->set('wba.access_token', null);
+        $app['config']->set('wba.tenant.credentials_resolver', null);
+        $app['config']->set('wba.tenant.settings_class', null);
+    }
+
+    public function test_client_is_configured_without_credentials(): void
+    {
+        $this->assertTrue(app(MetaApiClient::class)->isConfigured());
+    }
+
+    public function test_sending_returns_a_simulated_wamid_without_real_http(): void
+    {
+        $response = app(MetaApiClient::class)->sendTextMessage('966500000001', 'Hello from the test suite');
+
+        $this->assertIsArray($response);
+        $this->assertStringStartsWith('wamid.SIM', $response['messages'][0]['id']);
+    }
+
+    public function test_template_sync_returns_sample_templates(): void
+    {
+        $templates = app(MetaApiClient::class)->getApprovedTemplates();
+
+        $this->assertNotEmpty($templates);
+        $this->assertSame('order_confirmation', $templates[0]['name']);
+        $this->assertSame('APPROVED', $templates[0]['status']);
+    }
+
+    public function test_simulate_activity_command_creates_incoming_conversations(): void
+    {
+        $this->artisan('wba:simulate-activity', ['--messages' => 3])->assertSuccessful();
+
+        $this->assertSame(
+            3,
+            WbaConversation::query()->where('direction', 'incoming')->count(),
+        );
+    }
+
+    public function test_simulate_activity_command_refuses_when_simulation_is_disabled(): void
+    {
+        config()->set('wba.simulate', false);
+
+        $this->artisan('wba:simulate-activity')->assertFailed();
+
+        $this->assertSame(0, WbaConversation::query()->count());
+    }
+}
