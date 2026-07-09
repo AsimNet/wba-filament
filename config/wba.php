@@ -28,6 +28,12 @@ return [
         'enabled' => env('WBA_WEBHOOK_ENABLED', true),
         'verify_token' => env('WBA_WEBHOOK_VERIFY_TOKEN'),
         'secret' => env('WBA_WEBHOOK_SECRET'),
+
+        // Signature validation is skipped when no secret is set — except in
+        // production, where unsigned webhooks are rejected unless you
+        // explicitly opt in here. Set WBA_WEBHOOK_SECRET to your Meta app
+        // secret instead of enabling this.
+        'allow_unsigned' => env('WBA_WEBHOOK_ALLOW_UNSIGNED', false),
         'middleware' => ['api'],
         'prefix' => 'api/wba',
         'queue' => env('WBA_WEBHOOK_QUEUE', 'default'), // Queue for async webhook processing
@@ -43,7 +49,9 @@ return [
     |
     */
     'queue' => [
-        'connection' => env('WBA_QUEUE_CONNECTION', 'redis'),
+        // Queue connection for send jobs. Null uses the host app's default
+        // connection; set to 'redis' (with Horizon) for production scale.
+        'connection' => env('WBA_QUEUE_CONNECTION'),
         'queue' => env('WBA_QUEUE_NAME', 'whatsapp'),
         'retry_after' => 90,
         'max_tries' => 3,
@@ -281,8 +289,10 @@ return [
     'realtime' => [
         'enabled' => env('WBA_REALTIME_ENABLED', true),
 
-        // Driver: 'echo' (uses Laravel Echo/Reverb/Pusher), 'polling' (simple polling)
-        'driver' => env('WBA_REALTIME_DRIVER', 'echo'),
+        // Driver: 'polling' works everywhere with no extra setup (Livewire
+        // wire:poll); switch to 'echo' when the host has Laravel Echo with
+        // Reverb or Pusher configured for true WebSocket updates.
+        'driver' => env('WBA_REALTIME_DRIVER', 'polling'),
 
         // Polling interval in seconds (used when driver is 'polling')
         'polling_interval' => env('WBA_POLLING_INTERVAL', 5),

@@ -41,7 +41,10 @@ class SendWbaMessage implements ShouldQueue
         $this->maxExceptions = $queueConfig['max_tries'] ?? 3;
         $this->backoff = $queueConfig['backoff'] ?? [60, 120, 300];
         $this->onQueue($queueConfig['queue'] ?? 'whatsapp');
-        $this->onConnection($queueConfig['connection'] ?? 'redis');
+
+        if (! empty($queueConfig['connection'])) {
+            $this->onConnection($queueConfig['connection']);
+        }
     }
 
     /**

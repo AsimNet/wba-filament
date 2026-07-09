@@ -48,8 +48,7 @@ class WbaServiceProvider extends PackageServiceProvider
                 $command
                     ->publishConfigFile()
                     ->publishMigrations()
-                    ->askToRunMigrations()
-                    ->askToStarRepoOnGitHub('asimnet/wba-filament');
+                    ->askToRunMigrations();
             });
     }
 
@@ -101,7 +100,7 @@ class WbaServiceProvider extends PackageServiceProvider
         }
 
         RateLimiter::for('whatsapp-api', function (object $job) {
-            $perSecond = config('wba.rate_limit.requests_per_second', 50);
+            $perSecond = config('wba.rate_limit.requests_per_second', 30);
 
             return Limit::perSecond($perSecond);
         });

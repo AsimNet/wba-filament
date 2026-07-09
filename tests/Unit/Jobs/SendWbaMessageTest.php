@@ -14,6 +14,31 @@ use Illuminate\Support\Facades\Event;
 
 class SendWbaMessageTest extends TestCase
 {
+    public function test_job_uses_the_host_default_queue_connection_by_default(): void
+    {
+        config()->set('wba.queue.connection', null);
+
+        $template = $this->createTemplateWithHeader('IMAGE', 'default_connection_template');
+        $message = $this->createMessage($template, []);
+
+        $job = new SendWbaMessage($message);
+
+        $this->assertNull($job->connection);
+        $this->assertSame('whatsapp', $job->queue);
+    }
+
+    public function test_job_uses_the_configured_queue_connection(): void
+    {
+        config()->set('wba.queue.connection', 'redis');
+
+        $template = $this->createTemplateWithHeader('IMAGE', 'redis_connection_template');
+        $message = $this->createMessage($template, []);
+
+        $job = new SendWbaMessage($message);
+
+        $this->assertSame('redis', $job->connection);
+    }
+
     public function test_handle_uses_explicit_image_header_metadata(): void
     {
         Event::fake();

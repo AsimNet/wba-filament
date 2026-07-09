@@ -62,18 +62,30 @@ class WebhookController extends Controller
 
     /**
      * Validate the webhook signature.
+     *
+     * Without a configured secret, unsigned requests are accepted outside
+     * production (development convenience) but rejected in production
+     * unless wba.webhook.allow_unsigned is explicitly enabled.
      */
     protected function isValidSignature(Request $request): bool
     {
-        $signature = $request->header('X-Hub-Signature-256');
         $secret = config('wba.webhook.secret');
 
-        if (empty($signature) || empty($secret)) {
-            // If no secret configured, skip validation (development mode)
-            if (empty($secret)) {
-                return true;
+        if (empty($secret)) {
+            if (app()->environment('production') && ! config('wba.webhook.allow_unsigned', false)) {
+                Log::error('WBA Webhook rejected: no webhook secret configured in production. Set WBA_WEBHOOK_SECRET (your Meta app secret) or opt in via WBA_WEBHOOK_ALLOW_UNSIGNED.');
+
+                return false;
             }
 
+            Log::warning('WBA Webhook accepted without signature validation (no secret configured).');
+
+            return true;
+        }
+
+        $signature = $request->header('X-Hub-Signature-256');
+
+        if (empty($signature)) {
             return false;
         }
 

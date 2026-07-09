@@ -71,6 +71,39 @@ class WebhookControllerTest extends TestCase
         $response->assertStatus(403);
     }
 
+    public function test_handle_rejects_unsigned_requests_in_production(): void
+    {
+        $this->app['env'] = 'production';
+
+        try {
+            $response = $this->postJson($this->webhookUrl, [
+                'object' => 'whatsapp_business_account',
+                'entry' => [],
+            ]);
+
+            $response->assertStatus(403);
+        } finally {
+            $this->app['env'] = 'testing';
+        }
+    }
+
+    public function test_handle_allows_unsigned_requests_in_production_when_opted_in(): void
+    {
+        $this->app['env'] = 'production';
+        config(['wba.webhook.allow_unsigned' => true]);
+
+        try {
+            $response = $this->postJson($this->webhookUrl, [
+                'object' => 'whatsapp_business_account',
+                'entry' => [],
+            ]);
+
+            $response->assertStatus(200);
+        } finally {
+            $this->app['env'] = 'testing';
+        }
+    }
+
     public function test_handle_returns_200_on_valid_payload(): void
     {
         $response = $this->postJson($this->webhookUrl, [

@@ -53,8 +53,8 @@ class SendWelcomeMenuJob implements ShouldQueue
             'tenant_id' => $this->tenantId,
         ]);
 
-        // Initialize tenant if multi-tenant
-        if ($this->tenantId) {
+        // Initialize tenant if multi-tenant (requires stancl/tenancy)
+        if ($this->tenantId && function_exists('tenancy')) {
             tenancy()->initialize($this->tenantId);
         }
 
