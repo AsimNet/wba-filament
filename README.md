@@ -1,6 +1,8 @@
 # WBA Filament
 
-A comprehensive WhatsApp Business API plugin for Filament 4.x with multi-tenant support.
+A comprehensive WhatsApp Business API plugin for Filament 5.x — chat center, message templates, interactive menus, quick replies, working hours, and multi-tenant support.
+
+WBA Filament is commercial software distributed through the private schemava.dev Composer registry. Get a license at [schemava.dev/wba](https://schemava.dev/wba).
 
 ## Features
 
@@ -10,6 +12,10 @@ A comprehensive WhatsApp Business API plugin for Filament 4.x with multi-tenant 
 - **Model Integration**: Easily integrate WhatsApp messaging with your Eloquent models
 - **Filament Actions**: Ready-to-use table and bulk actions for sending messages
 - **Webhook Support**: Receive and store all incoming messages and status updates
+- **Quick Replies**: Canned responses for fast answers in the Chat Center
+- **Interactive Menus**: Button and list menus with pluggable action handlers and an automatic welcome menu
+- **Working Hours**: Schedule-aware auto-replies and welcome-menu cooldowns
+- **Simulation Mode**: Evaluate everything without a Meta account (`WBA_SIMULATE`)
 - **Multi-Tenant**: Full support for multi-tenant applications
 - **Arabic Support**: Built-in Arabic language support with Hijri date transformers
 - **Queue Support**: Async message sending with configurable retry policies
@@ -17,14 +23,24 @@ A comprehensive WhatsApp Business API plugin for Filament 4.x with multi-tenant 
 ## Requirements
 
 - PHP 8.2+
-- Laravel 11.x
-- Filament 4.x
-- Redis (recommended for queues)
+- Laravel 11.x or 12.x
+- Filament 5.x
+- Redis (optional — recommended for high-volume queues)
 
 ## Installation
 
+WBA Filament is installed from the private schemava.dev registry using the license token you receive after purchase:
+
 ```bash
+composer config repositories.schemava composer https://repo.schemava.dev
+composer config bearer.repo.schemava.dev YOUR-LICENSE-TOKEN
 composer require asimnet/wba-filament
+```
+
+For CI or Docker builds, pass the token through `COMPOSER_AUTH` instead of writing it to disk:
+
+```bash
+COMPOSER_AUTH='{"bearer":{"repo.schemava.dev":"YOUR-LICENSE-TOKEN"}}' composer install
 ```
 
 Publish and run the migrations:
@@ -77,6 +93,9 @@ WbaPlugin::make()
     ->messageResource(true)      // Enable message log resource
     ->sendMessagePage(true)      // Enable standalone send message page
     ->chatCenterPage(true)       // Enable Chat Center for viewing/replying to messages
+    ->quickReplyResource(true)   // Enable quick replies management
+    ->interactiveMenuResource(true) // Enable the interactive menus builder
+    ->workingHoursPage(true)     // Enable the working hours settings page
     ->statsWidget(true)          // Enable dashboard stats widget
     ->analyticsWidget(true)      // Enable Meta API analytics widget
     ->navigationGroup('WhatsApp')
@@ -556,6 +575,14 @@ WbaPlugin::make()
     ->chatCenterPage(false);
 ```
 
+### Real-time updates
+
+Out of the box the Chat Center refreshes via lightweight polling — no extra setup needed. If your app runs Laravel Echo with Reverb or Pusher, switch to WebSockets:
+
+```env
+WBA_REALTIME_DRIVER=echo
+```
+
 ### Database Table
 
 The plugin creates a `wba_conversations` table to store all messages:
@@ -634,7 +661,7 @@ WBA_WEBHOOK_VERIFY_TOKEN=your_custom_verify_token
 WBA_WEBHOOK_SECRET=your_meta_app_secret
 ```
 
-> **Note**: The `WBA_WEBHOOK_SECRET` should be your Meta App Secret, used to validate webhook signatures. In development, signature validation is skipped if not configured.
+> **Note**: The `WBA_WEBHOOK_SECRET` should be your Meta App Secret, used to validate webhook signatures. In development, signature validation is skipped if not configured. **In production, unsigned webhooks are rejected** unless you explicitly set `WBA_WEBHOOK_ALLOW_UNSIGNED=true`.
 
 ## Multi-Tenant Support
 
@@ -665,19 +692,33 @@ WbaPlugin::make()
     ->credentialsResolver(TenantCredentialsResolver::class);
 ```
 
+Or via config, so queue workers resolve tenant credentials without a panel:
+
+```php
+// config/wba.php
+'tenant' => [
+    'enabled' => true,
+    'credentials_resolver' => \App\Wba\TenantCredentialsResolver::class,
+],
+```
+
+Any keys you omit (or return as `null`) fall back to the package config and `.env` values. On [stancl/tenancy](https://tenancyforlaravel.com) apps, webhook jobs carry the current tenant id and re-initialize the tenant before processing.
+
 ## Queue Configuration
 
 Configure queue settings in `config/wba.php`:
 
 ```php
 'queue' => [
-    'connection' => 'redis',
+    'connection' => null, // null = your app's default queue connection
     'queue' => 'whatsapp',
     'retry_after' => 90,
     'max_tries' => 3,
     'backoff' => [60, 120, 300],
 ],
 ```
+
+For high-volume production sending, set `WBA_QUEUE_CONNECTION=redis` and run the `whatsapp` queue under Horizon.
 
 ## Rate Limiting
 
@@ -686,10 +727,26 @@ The plugin includes built-in rate limiting to comply with Meta API limits:
 ```php
 'rate_limit' => [
     'enabled' => true,
-    'requests_per_second' => 10,
+    'requests_per_second' => 30,
     'burst_limit' => 100,
 ],
 ```
+
+## Simulation Mode
+
+Evaluate the plugin — or run a demo — without a Meta Business account:
+
+```env
+WBA_SIMULATE=true
+```
+
+While enabled, no real Meta API calls are made: sends return fake `wamid.SIM…` ids, template sync returns sample templates, and analytics return sample data. Generate incoming chat activity through the real webhook pipeline with:
+
+```bash
+php artisan wba:simulate-activity --messages=10
+```
+
+Never enable simulation mode in production.
 
 ## Testing
 
@@ -699,4 +756,6 @@ composer test
 
 ## License
 
-The MIT License (MIT). Please see [License File](LICENSE.md) for more information.
+WBA Filament is commercial, proprietary software. See the [End-User License Agreement](LICENSE.md) and the [third-party notices](THIRD_PARTY_NOTICES.md). One purchase covers unlimited projects you own or build for clients, and includes one year of updates.
+
+Support: [support@schemava.dev](mailto:support@schemava.dev)

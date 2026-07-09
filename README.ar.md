@@ -1,6 +1,8 @@
 # WBA Filament
 
-إضافة شاملة لـ WhatsApp Business API لـ Filament 4.x مع دعم التعدد المستأجرين.
+إضافة شاملة لـ WhatsApp Business API لـ Filament 5.x — مركز محادثات، قوالب رسائل، قوائم تفاعلية، ردود سريعة، ساعات عمل، ودعم تعدد المستأجرين.
+
+‏WBA Filament برنامج تجاري يُوزَّع عبر سجل Composer الخاص بـ schemava.dev. احصل على رخصتك من [schemava.dev/wba](https://schemava.dev/wba).
 
 ## المميزات
 
@@ -10,6 +12,10 @@
 - **تكامل النماذج**: تكامل سهل مع نماذج Eloquent
 - **إجراءات Filament**: إجراءات جاهزة للجداول والإجراءات الجماعية
 - **دعم Webhook**: استقبال وتخزين جميع الرسائل الواردة وتحديثات الحالة
+- **الردود السريعة**: ردود جاهزة للرد بسرعة في مركز المحادثات
+- **القوائم التفاعلية**: قوائم أزرار وقوائم منسدلة مع معالجات إجراءات قابلة للتخصيص وقائمة ترحيب تلقائية
+- **ساعات العمل**: ردود تلقائية حسب الجدول وفترة انتظار لقائمة الترحيب
+- **وضع المحاكاة**: تجربة كاملة بدون حساب Meta (عبر `WBA_SIMULATE`)
 - **متعدد المستأجرين**: دعم كامل للتطبيقات متعددة المستأجرين
 - **دعم اللغة العربية**: دعم مدمج للعربية مع محولات التاريخ الهجري
 - **دعم الطوابير**: إرسال غير متزامن مع سياسات إعادة المحاولة
@@ -17,14 +23,24 @@
 ## المتطلبات
 
 - PHP 8.2+
-- Laravel 11.x
-- Filament 4.x
-- Redis (مُوصى به للطوابير)
+- Laravel 11.x أو 12.x
+- Filament 5.x
+- Redis (اختياري — مُوصى به للأحجام الكبيرة)
 
 ## التثبيت
 
+يُثبَّت WBA Filament من سجل schemava.dev الخاص باستخدام رمز الرخصة الذي تستلمه بعد الشراء:
+
 ```bash
+composer config repositories.schemava composer https://repo.schemava.dev
+composer config bearer.repo.schemava.dev YOUR-LICENSE-TOKEN
 composer require asimnet/wba-filament
+```
+
+في بيئات CI أو Docker، مرّر الرمز عبر `COMPOSER_AUTH` بدلاً من كتابته على القرص:
+
+```bash
+COMPOSER_AUTH='{"bearer":{"repo.schemava.dev":"YOUR-LICENSE-TOKEN"}}' composer install
 ```
 
 نشر وتشغيل الترحيلات:
@@ -77,6 +93,9 @@ WbaPlugin::make()
     ->messageResource(true)      // تفعيل سجل الرسائل
     ->sendMessagePage(true)      // تفعيل صفحة إرسال الرسائل
     ->chatCenterPage(true)       // تفعيل مركز المحادثات للعرض والرد
+    ->quickReplyResource(true)   // تفعيل إدارة الردود السريعة
+    ->interactiveMenuResource(true) // تفعيل منشئ القوائم التفاعلية
+    ->workingHoursPage(true)     // تفعيل صفحة إعدادات ساعات العمل
     ->statsWidget(true)          // تفعيل ودجت الإحصائيات
     ->analyticsWidget(true)      // تفعيل ودجت تحليلات Meta API
     ->navigationGroup('واتساب')
@@ -352,6 +371,14 @@ WbaPlugin::make()
     ->chatCenterPage(false);
 ```
 
+### التحديثات الفورية
+
+يعمل مركز المحادثات افتراضياً عبر الاستطلاع الدوري (polling) دون أي إعداد إضافي. إذا كان تطبيقك يستخدم Laravel Echo مع Reverb أو Pusher فبدّل إلى WebSockets:
+
+```env
+WBA_REALTIME_DRIVER=echo
+```
+
 ### جدول قاعدة البيانات
 
 تُنشئ الإضافة جدول `wba_conversations` لتخزين جميع الرسائل:
@@ -430,7 +457,7 @@ WBA_WEBHOOK_VERIFY_TOKEN=your_custom_verify_token
 WBA_WEBHOOK_SECRET=your_meta_app_secret
 ```
 
-> **ملاحظة**: يجب أن يكون `WBA_WEBHOOK_SECRET` هو Meta App Secret الخاص بك، المستخدم للتحقق من توقيعات webhook. في بيئة التطوير، يُتخطى التحقق من التوقيع إذا لم يكن مُهيأً.
+> **ملاحظة**: يجب أن يكون `WBA_WEBHOOK_SECRET` هو Meta App Secret الخاص بك، المستخدم للتحقق من توقيعات webhook. في بيئة التطوير، يُتخطى التحقق من التوقيع إذا لم يكن مُهيأً. **في بيئة الإنتاج تُرفض طلبات webhook غير الموقعة** ما لم تفعّل صراحةً `WBA_WEBHOOK_ALLOW_UNSIGNED=true`.
 
 ## دعم التعدد المستأجرين
 
@@ -461,19 +488,33 @@ WbaPlugin::make()
     ->credentialsResolver(TenantCredentialsResolver::class);
 ```
 
+أو عبر ملف الإعدادات، لكي تحلّ عمال الطوابير بيانات اعتماد المستأجر دون لوحة:
+
+```php
+// config/wba.php
+'tenant' => [
+    'enabled' => true,
+    'credentials_resolver' => \App\Wba\TenantCredentialsResolver::class,
+],
+```
+
+أي مفاتيح تتجاهلها (أو تُرجعها `null`) تعود تلقائياً إلى إعدادات الحزمة وقيم `.env`. في تطبيقات [stancl/tenancy](https://tenancyforlaravel.com) تحمل مهام webhook معرّف المستأجر الحالي وتعيد تهيئته قبل المعالجة.
+
 ## تهيئة الطوابير
 
 قم بتهيئة إعدادات الطابور في `config/wba.php`:
 
 ```php
 'queue' => [
-    'connection' => 'redis',
+    'connection' => null, // null = اتصال الطابور الافتراضي في تطبيقك
     'queue' => 'whatsapp',
     'retry_after' => 90,
     'max_tries' => 3,
     'backoff' => [60, 120, 300],
 ],
 ```
+
+للإرسال بأحجام كبيرة في الإنتاج، عيّن `WBA_QUEUE_CONNECTION=redis` وشغّل طابور `whatsapp` تحت Horizon.
 
 ## تحديد المعدل
 
@@ -482,10 +523,26 @@ WbaPlugin::make()
 ```php
 'rate_limit' => [
     'enabled' => true,
-    'requests_per_second' => 10,
+    'requests_per_second' => 30,
     'burst_limit' => 100,
 ],
 ```
+
+## وضع المحاكاة
+
+جرّب الإضافة — أو شغّل عرضاً تجريبياً — بدون حساب Meta Business:
+
+```env
+WBA_SIMULATE=true
+```
+
+أثناء تفعيله لا تُجرى أي اتصالات حقيقية بـ Meta API: عمليات الإرسال تُرجع معرّفات وهمية `wamid.SIM…`، ومزامنة القوالب تُرجع قوالب تجريبية، والتحليلات تُرجع بيانات تجريبية. ولّد نشاط محادثات وارد عبر خط أنابيب webhook الحقيقي بالأمر:
+
+```bash
+php artisan wba:simulate-activity --messages=10
+```
+
+لا تفعّل وضع المحاكاة في بيئة الإنتاج أبداً.
 
 ## الاختبار
 
@@ -495,4 +552,6 @@ composer test
 
 ## الرخصة
 
-رخصة MIT. يرجى مراجعة [ملف الرخصة](LICENSE.md) لمزيد من المعلومات.
+‏WBA Filament برنامج تجاري مملوك. راجع [اتفاقية ترخيص المستخدم النهائي](LICENSE.md) و[إشعارات الأطراف الثالثة](THIRD_PARTY_NOTICES.md). الشراء الواحد يغطي عدداً غير محدود من المشاريع التي تملكها أو تبنيها لعملائك، ويشمل سنة من التحديثات.
+
+الدعم: [support@schemava.dev](mailto:support@schemava.dev)
