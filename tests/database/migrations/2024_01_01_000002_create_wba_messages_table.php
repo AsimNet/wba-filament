@@ -11,17 +11,12 @@ return new class extends Migration
         Schema::create('wba_messages', function (Blueprint $table) {
             $table->id();
             $table->foreignId('template_id')
-                ->nullable()
                 ->constrained('wba_templates')
-                ->nullOnDelete();
-            $table->unsignedBigInteger('connection_id')->nullable()->index();
-            $table->unsignedBigInteger('campaign_id')->nullable()->index();
+                ->cascadeOnDelete();
             $table->nullableMorphs('messageable');
             $table->string('recipient_phone');
             $table->string('waba_message_id')->nullable()->index();
             $table->string('status')->default('pending');
-            $table->string('failure_code')->nullable();
-            $table->text('failure_reason')->nullable();
             $table->json('parameters')->nullable();
             $table->json('metadata')->nullable();
             $table->timestamp('scheduled_at')->nullable();

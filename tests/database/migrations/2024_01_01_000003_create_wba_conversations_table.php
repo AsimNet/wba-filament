@@ -11,7 +11,6 @@ return new class extends Migration
         Schema::create('wba_conversations', function (Blueprint $table) {
             $table->id();
             $table->string('waba_message_id')->nullable()->unique();
-            $table->unsignedBigInteger('connection_id')->nullable()->index();
             $table->string('phone')->index();
             $table->string('contact_name')->nullable();
             $table->enum('direction', ['incoming', 'outgoing'])->index();

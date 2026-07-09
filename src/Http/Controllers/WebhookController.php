@@ -3,145 +3,83 @@
 namespace Asimnet\WbaFilament\Http\Controllers;
 
 use Asimnet\WbaFilament\Jobs\ProcessWbaWebhookJob;
-use Asimnet\WbaFilament\Models\WbaConnection;
-use Asimnet\WbaFilament\Services\WbaProviderManager;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Receives provider webhooks — the ONLY source of delivery truth (provider REST
- * APIs never expose delivery status). Verification and parsing are delegated to
- * the connection's provider client; the controller responds 200 fast and hands
- * the raw payload to {@see ProcessWbaWebhookJob}.
- *
- * Two route shapes are supported:
- *   - connection-scoped `/{prefix}/webhook/{connection}` (preferred): resolves a
- *     {@see WbaConnection} and uses its provider for verify/parse;
- *   - legacy non-scoped `/{prefix}/webhook` (back-compat): uses the manager's
- *     default provider and the config-level verify token/secret.
- */
 class WebhookController extends Controller
 {
-    public function __construct(
-        protected WbaProviderManager $providerManager,
-    ) {}
-
     /**
-     * Handle the GET hub-challenge verification (non-scoped, config token).
+     * Handle webhook verification from Meta.
      */
     public function verify(Request $request): Response
     {
-        return $this->challenge($request, config('wba.webhook.verify_token'));
-    }
+        $verifyToken = config('wba.webhook.verify_token');
 
-    /**
-     * Handle the GET hub-challenge verification for a specific connection.
-     */
-    public function verifyConnection(Request $request, string $connection): Response
-    {
-        $model = $this->resolveConnection($connection);
-
-        if (! $model) {
-            return response('Unknown connection', 404);
-        }
-
-        $token = $model->webhook_verify_token ?: config('wba.webhook.verify_token');
-
-        return $this->challenge($request, $token);
-    }
-
-    /**
-     * Handle an incoming webhook on the legacy non-scoped route.
-     */
-    public function handle(Request $request): Response
-    {
-        $client = $this->providerManager->default();
-
-        if (! $client->verifyWebhook($request)) {
-            Log::warning('WBA Webhook invalid signature');
-
-            return response('Invalid signature', 403);
-        }
-
-        $this->dispatchJob($request, null);
-
-        return response('OK', 200);
-    }
-
-    /**
-     * Handle an incoming webhook scoped to a specific connection.
-     */
-    public function handleConnection(Request $request, string $connection): Response
-    {
-        $model = $this->resolveConnection($connection);
-
-        if (! $model) {
-            return response('Unknown connection', 404);
-        }
-
-        $client = $this->providerManager->forConnection($model);
-
-        if (! $client->verifyWebhook($request)) {
-            Log::warning('WBA Webhook invalid signature', ['connection_id' => $model->getKey()]);
-
-            return response('Invalid signature', 403);
-        }
-
-        $this->dispatchJob($request, $model->getKey());
-
-        return response('OK', 200);
-    }
-
-    /**
-     * Respond to Meta's GET hub challenge against the expected verify token.
-     */
-    protected function challenge(Request $request, ?string $expectedToken): Response
-    {
         $mode = $request->query('hub_mode');
         $token = $request->query('hub_verify_token');
         $challenge = $request->query('hub_challenge');
 
-        if ($mode === 'subscribe' && $expectedToken !== null && $token === $expectedToken) {
+        if ($mode === 'subscribe' && $token === $verifyToken) {
             Log::info('WBA Webhook verified successfully');
 
-            return response((string) $challenge, 200);
+            return response($challenge, 200);
         }
 
         Log::warning('WBA Webhook verification failed', [
             'mode' => $mode,
-            'token_match' => $token === $expectedToken,
+            'token_match' => $token === $verifyToken,
         ]);
 
         return response('Verification failed', 403);
     }
 
     /**
-     * Resolve an active connection by route key (id), or null when unknown/inactive.
+     * Handle incoming webhook events from Meta.
+     * Dispatches to queue for async processing to prevent webhook floods.
      */
-    protected function resolveConnection(string $connection): ?WbaConnection
+    public function handle(Request $request): Response
     {
-        return WbaConnection::query()
-            ->whereKey($connection)
-            ->where('is_active', true)
-            ->first();
+        $payload = $request->all();
+
+        if (! $this->isValidSignature($request)) {
+            Log::warning('WBA Webhook invalid signature');
+
+            return response('Invalid signature', 403);
+        }
+
+        // Get current tenant ID for multi-tenant support
+        $tenantId = function_exists('tenant') && tenant() ? tenant()->id : null;
+
+        // Dispatch to queue with random delay to spread load
+        $maxDelay = config('wba.webhook.delay', 60); // Max delay in seconds
+        $delay = $maxDelay > 0 ? random_int(0, $maxDelay) : 0;
+        ProcessWbaWebhookJob::dispatch($payload, $tenantId)->delay(now()->addSeconds($delay));
+
+        return response('OK', 200);
     }
 
     /**
-     * Dispatch the processing job with a spread-out delay to absorb floods.
+     * Validate the webhook signature.
      */
-    protected function dispatchJob(Request $request, int|string|null $connectionId): void
+    protected function isValidSignature(Request $request): bool
     {
-        $tenantId = function_exists('tenant') && tenant() ? tenant()->id : null;
+        $signature = $request->header('X-Hub-Signature-256');
+        $secret = config('wba.webhook.secret');
 
-        $maxDelay = (int) config('wba.webhook.delay', 60);
-        $delay = $maxDelay > 0 ? random_int(0, $maxDelay) : 0;
+        if (empty($signature) || empty($secret)) {
+            // If no secret configured, skip validation (development mode)
+            if (empty($secret)) {
+                return true;
+            }
 
-        ProcessWbaWebhookJob::dispatch(
-            $request->all(),
-            $tenantId,
-            $connectionId !== null ? (int) $connectionId : null,
-        )->delay(now()->addSeconds($delay));
+            return false;
+        }
+
+        $payload = $request->getContent();
+        $expectedSignature = 'sha256='.hash_hmac('sha256', $payload, $secret);
+
+        return hash_equals($expectedSignature, $signature);
     }
 }

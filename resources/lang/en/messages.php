@@ -48,7 +48,6 @@ return [
         'updated_at' => 'Updated At',
         'last_status_updated_at' => 'Last status update (webhook)',
         'failure_reason' => 'Failure Reason',
-        'failure_code' => 'Failure Code',
     ],
 
     /*
@@ -77,9 +76,6 @@ return [
     'filters' => [
         'status' => 'Status',
         'template' => 'Template',
-        'connection' => 'Connection',
-        'campaign' => 'Campaign',
-        'recipient' => 'Recipient',
         'cancellable' => 'Cancellable',
         'waba_message_id' => 'WABA Message ID',
         'missing_waba_id' => 'Missing WABA ID',

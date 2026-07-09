@@ -2422,22 +2422,6 @@
                             @endif
                         </button>
                     </div>
-
-                    {{-- Connection Selector (only when more than one active connection) --}}
-                    @if ($this->shouldShowConnectionFilter())
-                        <x-filament::input.wrapper class="wba-mt-2">
-                            <x-filament::input.select
-                                wire:model.live="connectionId"
-                                wire:change="setConnectionFilter($event.target.value)"
-                                :aria-label="__('wba-filament::chat_center.filter_by_connection')"
-                            >
-                                <option value="">{{ __('wba-filament::chat_center.all_connections') }}</option>
-                                @foreach ($connectionOptions as $connectionOptionId => $connectionOptionName)
-                                    <option value="{{ $connectionOptionId }}">{{ $connectionOptionName }}</option>
-                                @endforeach
-                            </x-filament::input.select>
-                        </x-filament::input.wrapper>
-                    @endif
                 </div>
 
                 <div class="wba-chat-list wba-flex-1">
@@ -2482,11 +2466,6 @@
                                             <span class="wba-chat-time wba-shrink-0">{{ $chat['lastMessageAt'] }}</span>
                                         @endif
                                     </div>
-                                    @if ($this->shouldShowConnectionFilter() && ($chat['connectionName'] ?? null))
-                                        <x-filament::badge size="sm" color="gray">
-                                            {{ $chat['connectionName'] }}
-                                        </x-filament::badge>
-                                    @endif
                                     <p class="wba-chat-preview wba-truncate">
                                         @if ($chat['direction'] === 'outgoing')
                                             <span style="opacity: 0.6">↩</span>

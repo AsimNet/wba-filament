@@ -2,13 +2,12 @@
 
 namespace Asimnet\WbaFilament\Filament\Resources;
 
+use App\Models\User;
 use Asimnet\WbaFilament\Enums\MessageStatus;
 use Asimnet\WbaFilament\Filament\Resources\WbaMessageResource\Pages;
 use Asimnet\WbaFilament\Jobs\SendWbaMessage;
 use Asimnet\WbaFilament\Models\WbaMessage;
 use Asimnet\WbaFilament\Services\MetaApiClient;
-use Asimnet\WbaFilament\Services\WbaService;
-use Asimnet\WbaFilament\Support\WbaAuthorization;
 use Asimnet\WbaFilament\WbaPlugin;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -25,7 +24,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns as TableColumns;
 use Filament\Tables\Filters as TableFilters;
 use Filament\Tables\Table;
-use Illuminate\Contracts\Database\Eloquent\Builder;
 
 class WbaMessageResource extends Resource
 {
@@ -33,14 +31,9 @@ class WbaMessageResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chat-bubble-left-right';
 
-    public static function canAccess(): bool
-    {
-        return WbaAuthorization::canViewMessages();
-    }
-
     public static function shouldRegisterNavigation(): bool
     {
-        return WbaAuthorization::canViewMessages() && MetaApiClient::hasValidConnection();
+        return MetaApiClient::hasValidConnection();
     }
 
     public static function getNavigationGroup(): ?string
@@ -144,17 +137,10 @@ class WbaMessageResource extends Resource
 
                 Layout\Section::make(__('wba-filament::messages.fields.failure_reason'))
                     ->schema([
-                        InfolistEntries\TextEntry::make('failure_code')
-                            ->label(__('wba-filament::messages.fields.failure_code'))
-                            ->badge()
-                            ->color('danger')
-                            ->placeholder('-'),
-
-                        InfolistEntries\TextEntry::make('failure_reason')
+                        InfolistEntries\TextEntry::make('metadata.failure_reason')
                             ->label(__('wba-filament::messages.fields.failure_reason'))
-                            ->placeholder(fn (WbaMessage $record): string => $record->getFailureReason() ?? '-'),
+                            ->placeholder('-'),
                     ])
-                    ->columns(2)
                     ->visible(fn (WbaMessage $record) => $record->status === MessageStatus::Failed),
             ]);
     }
@@ -172,10 +158,18 @@ class WbaMessageResource extends Resource
                     ->searchable()
                     ->copyable(),
 
-                TableColumns\TextColumn::make('messageable.'.static::messageableNameAttribute())
+                TableColumns\TextColumn::make('messageable.full_name')
                     ->label(__('wba-filament::messages.fields.recipient'))
                     ->toggleable(isToggledHiddenByDefault: true)
-                    ->searchable(query: fn ($query, string $search) => static::applyMessageableSearch($query, $search)),
+                    ->searchable(query: function ($query, string $search) {
+                        return $query->where(function ($q) use ($search) {
+                            $q->where('messageable_type', User::class)
+                                ->whereHasMorph('messageable', [User::class], function ($userQuery) use ($search) {
+                                    full_name_filter($userQuery, $search);
+                                    $userQuery->orWhere('family_user_id', $search);
+                                });
+                        });
+                    }),
 
                 TableColumns\TextColumn::make('template.name')
                     ->label(__('wba-filament::messages.fields.template'))
@@ -197,22 +191,6 @@ class WbaMessageResource extends Resource
                     ->badge()
                     ->color(fn (MessageStatus $state): string => $state->getColor())
                     ->icon(fn (MessageStatus $state): string => $state->getIcon()),
-
-                TableColumns\TextColumn::make('failure_code')
-                    ->label(__('wba-filament::messages.fields.failure_code'))
-                    ->badge()
-                    ->color('danger')
-                    ->placeholder('-')
-                    ->toggleable(),
-
-                TableColumns\TextColumn::make('failure_reason')
-                    ->label(__('wba-filament::messages.fields.failure_reason'))
-                    ->color('danger')
-                    ->wrap()
-                    ->limit(60)
-                    ->tooltip(fn (WbaMessage $record): ?string => $record->failure_reason)
-                    ->placeholder('-')
-                    ->toggleable(),
 
                 TableColumns\TextColumn::make('scheduled_at')
                     ->label(__('wba-filament::messages.fields.scheduled_at'))
@@ -257,25 +235,6 @@ class WbaMessageResource extends Resource
                 TableFilters\SelectFilter::make('template_id')
                     ->label(__('wba-filament::messages.filters.template'))
                     ->relationship('template', 'name'),
-
-                TableFilters\SelectFilter::make('connection_id')
-                    ->label(__('wba-filament::messages.filters.connection'))
-                    ->relationship('connection', 'name'),
-
-                TableFilters\SelectFilter::make('campaign_id')
-                    ->label(__('wba-filament::messages.filters.campaign'))
-                    ->relationship('campaign', 'name'),
-
-                TableFilters\Filter::make('recipient_phone')
-                    ->label(__('wba-filament::messages.filters.recipient'))
-                    ->form([
-                        FormInputs\TextInput::make('value')
-                            ->label(__('wba-filament::messages.fields.recipient_phone')),
-                    ])
-                    ->query(fn ($query, array $data) => $query->when(
-                        $data['value'] ?? null,
-                        fn ($q, $value) => $q->where('recipient_phone', 'ilike', "%{$value}%")
-                    )),
 
                 TableFilters\Filter::make('waba_message_id')
                     ->label(__('wba-filament::messages.filters.waba_message_id'))
@@ -342,7 +301,13 @@ class WbaMessageResource extends Resource
                         ->modalHeading(__('wba-filament::wba.confirmations.retry_message'))
                         ->visible(fn (WbaMessage $record) => $record->canBeRetried())
                         ->action(function (WbaMessage $record) {
-                            app(WbaService::class)->retry($record);
+                            $record->update([
+                                'status' => MessageStatus::Pending,
+                                'failed_at' => null,
+                                'cancellable_until' => WbaMessage::calculateCancellableUntil(),
+                            ]);
+
+                            SendWbaMessage::dispatch($record);
 
                             Notification::make()
                                 ->success()
@@ -494,46 +459,6 @@ class WbaMessageResource extends Resource
             'index' => Pages\ListWbaMessages::route('/'),
             'view' => Pages\ViewWbaMessage::route('/{record}'),
         ];
-    }
-
-    /**
-     * The related-model attribute shown for the polymorphic messageable.
-     *
-     * Config-driven so the package never hard-codes a host model. Defaults to
-     * `name`, which exists on most notifiable models.
-     */
-    protected static function messageableNameAttribute(): string
-    {
-        $attribute = config('wba.messageable.name_attribute', 'name');
-
-        return is_string($attribute) && $attribute !== '' ? $attribute : 'name';
-    }
-
-    /**
-     * Apply the recipient (messageable) search to the messages query.
-     *
-     * Hosts can plug in model-aware search by binding a callable to
-     * `config('wba.messageable.search')` — e.g. HSB searches its `User` model by
-     * full name + family id. When no callable is configured the package falls
-     * back to a generic morph search over the configured name attribute, so the
-     * column stays useful without importing any host model.
-     *
-     * @param  Builder  $query
-     * @return Builder
-     */
-    protected static function applyMessageableSearch($query, string $search)
-    {
-        $callback = config('wba.messageable.search');
-
-        if (is_callable($callback)) {
-            return $callback($query, $search);
-        }
-
-        $attribute = static::messageableNameAttribute();
-
-        return $query->whereHas('messageable', function ($morphQuery) use ($search, $attribute) {
-            $morphQuery->where($attribute, 'like', "%{$search}%");
-        });
     }
 
     /**

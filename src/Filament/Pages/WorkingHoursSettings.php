@@ -26,11 +26,6 @@ class WorkingHoursSettings extends Page implements HasForms
 
     public ?array $data = [];
 
-    public static function canAccess(): bool
-    {
-        return WbaAuthorization::canAccessChatCenter();
-    }
-
     public static function shouldRegisterNavigation(): bool
     {
         return MetaApiClient::hasValidConnection() && WbaAuthorization::canAccessChatCenter();

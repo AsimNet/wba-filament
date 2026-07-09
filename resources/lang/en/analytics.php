@@ -66,33 +66,14 @@ return [
     | Time Periods
     |--------------------------------------------------------------------------
     */
-    'select_period' => 'Select period',
     'periods' => [
         'today' => 'Today',
         'yesterday' => 'Yesterday',
         'last_7_days' => 'Last 7 days',
-        'last_14_days' => 'Last 14 days',
         'last_30_days' => 'Last 30 days',
         'this_month' => 'This month',
         'last_month' => 'Last month',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Conversion Rates
-    |--------------------------------------------------------------------------
-    */
-    'conversion_rates' => 'Conversion Rates',
-    'click_rate' => 'Click Rate',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Data Source Info
-    |--------------------------------------------------------------------------
-    */
-    'data_source' => 'Data Source',
-    'data_from_meta' => 'Meta WhatsApp Business API analytics',
-    'data_cached_note' => 'Data is refreshed hourly',
 
     /*
     |--------------------------------------------------------------------------

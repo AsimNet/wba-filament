@@ -2,13 +2,9 @@
 
 namespace Asimnet\WbaFilament\Filament\Actions;
 
-use Asimnet\WbaFilament\Concerns\MapsWbaParameterAttributes;
-use Asimnet\WbaFilament\Concerns\ResolvesWbaSendForm;
 use Asimnet\WbaFilament\Contracts\HasWbaMessages;
+use Asimnet\WbaFilament\Enums\HeaderFormat;
 use Asimnet\WbaFilament\Facades\Wba;
-use Asimnet\WbaFilament\Jobs\SendBulkWbaMessagesJob;
-use Asimnet\WbaFilament\Models\WbaCampaign;
-use Asimnet\WbaFilament\Models\WbaConnection;
 use Asimnet\WbaFilament\Models\WbaTemplate;
 use Closure;
 use Filament\Actions\BulkAction;
@@ -46,17 +42,12 @@ use Illuminate\Support\HtmlString;
  */
 class SendWbaMessageBulkAction extends BulkAction
 {
-    use MapsWbaParameterAttributes;
-    use ResolvesWbaSendForm;
-
     /**
      * Maximum number of parameters supported for dynamic mapping.
      */
     protected const MAX_PARAMETERS = 10;
 
     protected ?int $preselectedTemplateId = null;
-
-    protected ?int $preselectedConnectionId = null;
 
     protected bool $allowScheduling = true;
 
@@ -67,6 +58,11 @@ class SendWbaMessageBulkAction extends BulkAction
     protected ?Closure $parametersResolver = null;
 
     protected ?Closure $headerMediaResolver = null;
+
+    /**
+     * @deprecated Use headerMediaResolver instead
+     */
+    protected ?Closure $imageUrlResolver = null;
 
     /**
      * Owner model resolver (e.g., Event in a relation manager context).
@@ -96,6 +92,13 @@ class SendWbaMessageBulkAction extends BulkAction
      */
     protected array|string|null $predefinedHeaderMedia = null;
 
+    /**
+     * Predefined image URL.
+     *
+     * @deprecated Use predefinedHeaderMedia instead
+     */
+    protected ?string $predefinedImageUrl = null;
+
     public static function getDefaultName(): ?string
     {
         return 'send_wba_message_bulk';
@@ -122,17 +125,6 @@ class SendWbaMessageBulkAction extends BulkAction
     public function template(int $templateId): static
     {
         $this->preselectedTemplateId = $templateId;
-
-        return $this;
-    }
-
-    /**
-     * Preselect a specific connection. When set, the connection picker is hidden
-     * and every message in the campaign is sent through this connection.
-     */
-    public function connection(int $connectionId): static
-    {
-        $this->preselectedConnectionId = $connectionId;
 
         return $this;
     }
@@ -182,6 +174,18 @@ class SendWbaMessageBulkAction extends BulkAction
     public function headerMedia(array|string $media): static
     {
         $this->predefinedHeaderMedia = $media;
+
+        return $this;
+    }
+
+    /**
+     * Predefine the image URL for templates with image headers.
+     *
+     * @deprecated Use headerMedia() instead for full media type support.
+     */
+    public function imageUrl(string $url): static
+    {
+        $this->predefinedImageUrl = $url;
 
         return $this;
     }
@@ -239,16 +243,6 @@ class SendWbaMessageBulkAction extends BulkAction
     }
 
     /**
-     * Custom phone resolver closure (canonical name).
-     *
-     * @param  Closure(Model): ?string  $callback
-     */
-    public function phoneResolver(Closure $callback): static
-    {
-        return $this->phoneUsing($callback);
-    }
-
-    /**
      * Custom parameters resolver callback.
      *
      * @param  Closure(Model, WbaTemplate): array  $callback
@@ -261,16 +255,17 @@ class SendWbaMessageBulkAction extends BulkAction
     }
 
     /**
-     * Custom parameters resolver closure (canonical name).
+     * Custom image URL resolver callback.
      *
-     * Receives the record (and the resolved template) and returns the ordered
-     * variable values for that record. Static modal values are merged on top.
+     * @deprecated Use headerMediaUsing() instead for full media type support.
      *
-     * @param  Closure(Model, WbaTemplate): array<int|string, mixed>  $callback
+     * @param  Closure(Model): ?string  $callback
      */
-    public function parametersResolver(Closure $callback): static
+    public function imageUrlUsing(Closure $callback): static
     {
-        return $this->parametersUsing($callback);
+        $this->imageUrlResolver = $callback;
+
+        return $this;
     }
 
     /**
@@ -286,13 +281,9 @@ class SendWbaMessageBulkAction extends BulkAction
     }
 
     /**
-     * Resolve a template instance, caching per id to prevent N+1 queries.
-     *
-     * Overrides {@see ResolvesWbaSendForm::resolveTemplate()} so the shared
-     * form helpers (and {@see ResolvesWbaSendForm::templateFromGet()}) reuse the
-     * same cache as this action's own callers.
+     * Get a cached template instance to prevent N+1 queries.
      */
-    protected function resolveTemplate(mixed $templateId): ?WbaTemplate
+    protected function getCachedTemplate(mixed $templateId): ?WbaTemplate
     {
         if (empty($templateId)) {
             return null;
@@ -305,14 +296,6 @@ class SendWbaMessageBulkAction extends BulkAction
         }
 
         return $this->templateCache[$templateId];
-    }
-
-    /**
-     * Get a cached template instance to prevent N+1 queries.
-     */
-    protected function getCachedTemplate(mixed $templateId): ?WbaTemplate
-    {
-        return $this->resolveTemplate($templateId);
     }
 
     protected function buildForm(Collection $records): array
@@ -345,19 +328,8 @@ class SendWbaMessageBulkAction extends BulkAction
             return $this->buildPredefinedForm($records, $components, $validRecords->count());
         }
 
-        // FULL MODE: Connection + template selection and parameter mapping
+        // FULL MODE: Template selection and parameter mapping
         $fieldOptions = $this->getAllFieldOptions($sampleRecord, $ownerRecord);
-
-        // Connection selection (hidden when preselected)
-        $components[] = FormInputs\Select::make('connection_id')
-            ->label(__('wba-filament::integration.fields.connection'))
-            ->options(fn () => $this->getConnectionOptions())
-            ->default($this->preselectedConnectionId ?? $this->defaultConnectionId())
-            ->searchable()
-            ->required()
-            ->live()
-            ->visible($this->preselectedConnectionId === null)
-            ->dehydrated();
 
         // Template selection
         $components[] = FormInputs\Select::make('template_id')
@@ -416,9 +388,34 @@ class SendWbaMessageBulkAction extends BulkAction
             ->visible(fn (Get $get) => $this->templateHasParameters($get));
 
         // Header media section for templates with media headers (IMAGE, DOCUMENT, VIDEO)
-        $components[] = $this->headerMediaSection(
-            extraVisible: fn (Get $get) => ! $this->predefinedHeaderMedia && ! $this->headerMediaResolver,
-        );
+        $components[] = Section::make(__('wba-filament::integration.sections.header_media'))
+            ->schema([
+                // File upload field
+                FormInputs\FileUpload::make('header_file')
+                    ->label(fn (Get $get) => $this->getHeaderFileLabel($get))
+                    ->disk($this->getStorageDisk())
+                    ->directory($this->getStorageDirectory())
+                    ->visibility('public')
+                    ->acceptedFileTypes(fn (Get $get) => $this->getAcceptedFileTypes($get))
+                    ->maxSize(fn (Get $get) => $this->getMaxFileSizeKb($get))
+                    ->helperText(fn (Get $get) => $this->getHeaderFileHelperText($get))
+                    ->live(),
+
+                // Or URL input (alternative)
+                FormInputs\TextInput::make('header_url')
+                    ->label(__('wba-filament::integration.fields.header_url'))
+                    ->url()
+                    ->placeholder('https://example.com/file.pdf')
+                    ->helperText(__('wba-filament::integration.fields.header_url_helper'))
+                    ->visible(fn (Get $get) => empty($get('header_file'))),
+
+                // Filename for document headers
+                FormInputs\TextInput::make('header_filename')
+                    ->label(__('wba-filament::integration.fields.header_filename'))
+                    ->placeholder(__('wba-filament::integration.fields.header_filename_placeholder'))
+                    ->visible(fn (Get $get) => $this->templateRequiresFilename($get)),
+            ])
+            ->visible(fn (Get $get) => $this->templateHasMediaHeader($get) && ! $this->predefinedHeaderMedia && ! $this->headerMediaResolver);
 
         // Scheduling section
         if ($this->allowScheduling) {
@@ -449,10 +446,6 @@ class SendWbaMessageBulkAction extends BulkAction
         // Hidden field for template_id
         $components[] = FormInputs\Hidden::make('template_id')
             ->default($this->preselectedTemplateId);
-
-        // Hidden field for connection_id
-        $components[] = FormInputs\Hidden::make('connection_id')
-            ->default($this->preselectedConnectionId ?? $this->defaultConnectionId());
 
         // Show confirmation message with template info
         $components[] = FormInputs\Placeholder::make('confirmation')
@@ -640,7 +633,19 @@ class SendWbaMessageBulkAction extends BulkAction
             return null;
         }
 
-        return $this->hasWbaParameter($model, $paramName) ? $paramName : null;
+        $reflection = new \ReflectionClass($model);
+
+        foreach ($reflection->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+            $attributes = $method->getAttributes(\Asimnet\WbaFilament\Attributes\WbaParameter::class);
+            if (! empty($attributes)) {
+                $wbaParam = $attributes[0]->newInstance();
+                if ($wbaParam->getKey() === $paramName) {
+                    return $paramName;
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -673,16 +678,6 @@ class SendWbaMessageBulkAction extends BulkAction
         $scheduledAt = ($data['schedule'] ?? false) ? ($data['scheduled_at'] ?? null) : null;
         $template = $this->getCachedTemplate($templateId) ?? WbaTemplate::findOrFail($templateId);
         $ownerRecord = $this->getOwnerRecord();
-
-        $connection = $this->resolveConnection($data);
-        if (! $connection) {
-            Notification::make()
-                ->danger()
-                ->title(__('wba-filament::integration.notifications.no_connection'))
-                ->send();
-
-            return;
-        }
 
         // Build global header media from form or predefined
         $globalHeaderMedia = $this->buildHeaderMediaFromFormData($data, $template);
@@ -718,18 +713,6 @@ class SendWbaMessageBulkAction extends BulkAction
         $validRecords = $this->filterValidRecords($records);
         $validCount = $validRecords->count();
 
-        if ($validCount === 0) {
-            Notification::make()
-                ->warning()
-                ->title(__('wba-filament::integration.notifications.no_valid_recipients'))
-                ->send();
-
-            return;
-        }
-
-        // Group every message in this bulk send under a single campaign.
-        $campaign = $this->createCampaign($connection, $template, $validRecords, $scheduledAt);
-
         // For large batches, dispatch to background job
         if ($validCount > self::BACKGROUND_JOB_THRESHOLD) {
             $this->dispatchBackgroundJob(
@@ -738,9 +721,7 @@ class SendWbaMessageBulkAction extends BulkAction
                 $paramMappings,
                 $scheduledAt,
                 $globalHeaderMedia,
-                $ownerRecord,
-                $connection,
-                $campaign
+                $ownerRecord
             );
 
             return;
@@ -753,63 +734,8 @@ class SendWbaMessageBulkAction extends BulkAction
             $paramMappings,
             $scheduledAt,
             $globalHeaderMedia,
-            $ownerRecord,
-            $connection,
-            $campaign
+            $ownerRecord
         );
-    }
-
-    /**
-     * Create the campaign record grouping this bulk send.
-     */
-    protected function createCampaign(
-        WbaConnection $connection,
-        WbaTemplate $template,
-        Collection $records,
-        ?string $scheduledAt,
-    ): ?WbaCampaign {
-        try {
-            return Wba::createCampaign(
-                name: $this->buildCampaignName($template),
-                connection: $connection,
-                templateId: $template->id,
-                scheduledAt: $scheduledAt ? new \DateTime($scheduledAt) : null,
-                filtersSnapshot: $this->buildFiltersSnapshot($records),
-                createdBy: auth()->id(),
-            );
-        } catch (\Throwable $e) {
-            Log::warning('WBA Bulk: failed to create campaign', ['error' => $e->getMessage()]);
-
-            return null;
-        }
-    }
-
-    /**
-     * Build a human-readable campaign name from the template + timestamp.
-     */
-    protected function buildCampaignName(WbaTemplate $template): string
-    {
-        return trim(($template->name ?? 'WhatsApp').' — '.now()->format('Y-m-d H:i'));
-    }
-
-    /**
-     * Build a lightweight filters snapshot from the selected records.
-     *
-     * @return array<string, mixed>|null
-     */
-    protected function buildFiltersSnapshot(Collection $records): ?array
-    {
-        $first = $records->first();
-
-        if (! $first instanceof Model) {
-            return null;
-        }
-
-        return [
-            'model' => get_class($first),
-            'count' => $records->count(),
-            'record_ids' => $records->pluck($first->getKeyName())->take(500)->values()->all(),
-        ];
     }
 
     /**
@@ -821,14 +747,12 @@ class SendWbaMessageBulkAction extends BulkAction
         array $paramMappings,
         ?string $scheduledAt,
         array|string|null $headerMedia,
-        ?Model $ownerRecord,
-        WbaConnection $connection,
-        ?WbaCampaign $campaign = null,
+        ?Model $ownerRecord
     ): void {
         $recordIds = $records->pluck('id')->toArray();
         $modelClass = get_class($records->first());
 
-        SendBulkWbaMessagesJob::dispatch(
+        \Asimnet\WbaFilament\Jobs\SendBulkWbaMessagesJob::dispatch(
             modelClass: $modelClass,
             recordIds: $recordIds,
             templateId: $templateId,
@@ -838,8 +762,6 @@ class SendWbaMessageBulkAction extends BulkAction
             ownerModelClass: $ownerRecord ? get_class($ownerRecord) : null,
             ownerModelId: $ownerRecord?->getKey(),
             userId: auth()->id(),
-            connectionId: $connection->getKey(),
-            campaignId: $campaign?->getKey(),
         );
 
         Notification::make()
@@ -858,9 +780,7 @@ class SendWbaMessageBulkAction extends BulkAction
         array $paramMappings,
         ?string $scheduledAt,
         array|string|null $globalHeaderMedia,
-        ?Model $ownerRecord,
-        WbaConnection $connection,
-        ?WbaCampaign $campaign = null,
+        ?Model $ownerRecord
     ): void {
         $sentCount = 0;
         $failedCount = 0;
@@ -870,7 +790,17 @@ class SendWbaMessageBulkAction extends BulkAction
             try {
                 $phone = $this->resolvePhone($record);
 
-                $parameters = $this->resolveRecordParameters($record, $template, $ownerRecord, $paramMappings);
+                // Resolve parameters using the selected mappings
+                $parameters = [];
+                foreach ($paramMappings as $mapping) {
+                    if (($mapping['source'] ?? 'dynamic') === 'fixed') {
+                        // Use fixed value directly
+                        $parameters[] = $mapping['value'] ?? '';
+                    } else {
+                        // Resolve dynamic value from record/owner
+                        $parameters[] = $this->resolveFieldValue($record, $ownerRecord, $mapping['value']);
+                    }
+                }
 
                 // Resolve header media for this record
                 $recordHeaderMedia = $this->resolveHeaderMedia($record, $template) ?? $globalHeaderMedia;
@@ -878,14 +808,13 @@ class SendWbaMessageBulkAction extends BulkAction
                 // Build metadata
                 $metadata = $this->buildHeaderMetadata($recordHeaderMedia, $template);
 
-                Wba::dispatchToConnection(
-                    connection: $connection,
+                // Always use facade directly to avoid duplication
+                Wba::send(
                     phone: $phone,
                     templateId: $templateId,
                     parameters: $parameters,
                     scheduledAt: $scheduledAt ? new \DateTime($scheduledAt) : null,
                     messageable: $record,
-                    campaign: $campaign,
                     metadata: $metadata,
                 );
 
@@ -898,8 +827,6 @@ class SendWbaMessageBulkAction extends BulkAction
                 ]);
             }
         }
-
-        $campaign?->recomputeStatusCounts();
 
         if ($sentCount > 0) {
             Notification::make()
@@ -914,43 +841,6 @@ class SendWbaMessageBulkAction extends BulkAction
                 ->title(__('wba-filament::integration.notifications.bulk_failed', ['count' => $failedCount]))
                 ->send();
         }
-    }
-
-    /**
-     * Resolve the ordered variable values for a single record.
-     *
-     * A configured {@see self::parametersResolver()} closure takes precedence and
-     * its returned values are merged on top of the modal-derived mappings (so a
-     * closure can override specific positions while static modal values fill the
-     * rest). When no closure is set the modal param mappings are used directly.
-     *
-     * @param  array<int, array{source: string, value: mixed}>  $paramMappings
-     * @return array<int, mixed>
-     */
-    protected function resolveRecordParameters(
-        Model $record,
-        ?WbaTemplate $template,
-        ?Model $ownerRecord,
-        array $paramMappings,
-    ): array {
-        $parameters = [];
-        foreach ($paramMappings as $mapping) {
-            if (($mapping['source'] ?? 'dynamic') === 'fixed') {
-                $parameters[] = $mapping['value'] ?? '';
-            } else {
-                $parameters[] = $this->resolveFieldValue($record, $ownerRecord, (string) ($mapping['value'] ?? ''));
-            }
-        }
-
-        if ($this->parametersResolver && $template) {
-            $resolved = array_values(($this->parametersResolver)($record, $template));
-
-            foreach ($resolved as $index => $value) {
-                $parameters[$index] = $value;
-            }
-        }
-
-        return $parameters;
     }
 
     protected function filterValidRecords(Collection $records): Collection
@@ -972,6 +862,48 @@ class SendWbaMessageBulkAction extends BulkAction
             if (! empty($record->{$attr})) {
                 return $record->{$attr};
             }
+        }
+
+        return null;
+    }
+
+    protected function resolveParameters(Model $record, WbaTemplate $template): array
+    {
+        if ($this->parametersResolver) {
+            return ($this->parametersResolver)($record, $template);
+        }
+
+        if ($record instanceof HasWbaMessages && method_exists($record, 'getWbaParameters')) {
+            return $record->getWbaParameters($template);
+        }
+
+        return [];
+    }
+
+    /**
+     * Resolve header media from record.
+     */
+    protected function resolveHeaderMedia(Model $record, ?WbaTemplate $template): array|string|null
+    {
+        if ($this->headerMediaResolver) {
+            return ($this->headerMediaResolver)($record, $template);
+        }
+
+        // Fall back to deprecated imageUrlResolver
+        if ($this->imageUrlResolver) {
+            return ($this->imageUrlResolver)($record);
+        }
+
+        return null;
+    }
+
+    /**
+     * @deprecated Use resolveHeaderMedia instead
+     */
+    protected function resolveImageUrl(Model $record): ?string
+    {
+        if ($this->imageUrlResolver) {
+            return ($this->imageUrlResolver)($record);
         }
 
         return null;
@@ -1014,6 +946,11 @@ class SendWbaMessageBulkAction extends BulkAction
         // Check predefined header media first
         if ($this->predefinedHeaderMedia) {
             return $this->predefinedHeaderMedia;
+        }
+
+        // Legacy: check predefined image URL
+        if ($this->predefinedImageUrl) {
+            return $this->predefinedImageUrl;
         }
 
         // Check if file was uploaded
@@ -1077,6 +1014,134 @@ class SendWbaMessageBulkAction extends BulkAction
     }
 
     /**
+     * Extract filename from URL.
+     */
+    protected function extractFilename(string $url): string
+    {
+        $path = parse_url($url, PHP_URL_PATH);
+
+        return $path ? basename($path) : 'document.pdf';
+    }
+
+    protected function getTemplateOptions(): array
+    {
+        return WbaTemplate::active()
+            ->approved()
+            ->get()
+            ->mapWithKeys(fn (WbaTemplate $template) => [
+                $template->id => "{$template->name} ({$template->language})",
+            ])
+            ->toArray();
+    }
+
+    protected function templateHasImageHeader(Get $get): bool
+    {
+        $templateId = $get('template_id');
+        if (! $templateId) {
+            return false;
+        }
+
+        $template = $this->getCachedTemplate($templateId);
+
+        return $template?->hasImageHeader() ?? false;
+    }
+
+    /**
+     * Check if template has any media header (IMAGE, DOCUMENT, or VIDEO).
+     */
+    protected function templateHasMediaHeader(Get $get): bool
+    {
+        $templateId = $get('template_id');
+        if (! $templateId) {
+            return false;
+        }
+
+        $template = $this->getCachedTemplate($templateId);
+
+        return $template?->hasMediaHeader() ?? false;
+    }
+
+    /**
+     * Check if template requires a filename (DOCUMENT header type).
+     */
+    protected function templateRequiresFilename(Get $get): bool
+    {
+        $templateId = $get('template_id');
+        if (! $templateId) {
+            return false;
+        }
+
+        $template = $this->getCachedTemplate($templateId);
+
+        return $template?->headerRequiresFilename() ?? false;
+    }
+
+    /**
+     * Get the header format for the selected template.
+     */
+    protected function getTemplateHeaderFormat(Get $get): ?string
+    {
+        $templateId = $get('template_id');
+        if (! $templateId) {
+            return null;
+        }
+
+        $template = $this->getCachedTemplate($templateId);
+
+        return $template?->getHeaderFormat();
+    }
+
+    /**
+     * Get the HeaderFormat enum for the selected template.
+     */
+    protected function getTemplateHeaderFormatEnum(Get $get): ?HeaderFormat
+    {
+        $templateId = $get('template_id');
+        if (! $templateId) {
+            return null;
+        }
+
+        $template = $this->getCachedTemplate($templateId);
+
+        return $template?->getHeaderFormatEnum();
+    }
+
+    /**
+     * Get accepted file types based on template header format.
+     */
+    protected function getAcceptedFileTypes(Get $get): array
+    {
+        $formatEnum = $this->getTemplateHeaderFormatEnum($get);
+
+        return $formatEnum?->getAcceptedMimeTypes() ?? [];
+    }
+
+    /**
+     * Get max file size in KB based on template header format.
+     */
+    protected function getMaxFileSizeKb(Get $get): int
+    {
+        $formatEnum = $this->getTemplateHeaderFormatEnum($get);
+
+        return $formatEnum?->getMaxFileSizeKb() ?? (5 * 1024); // Default 5MB
+    }
+
+    /**
+     * Get label for header file upload field.
+     */
+    protected function getHeaderFileLabel(Get $get): string
+    {
+        $format = $this->getTemplateHeaderFormat($get);
+
+        return match ($format) {
+            'IMAGE' => __('wba-filament::integration.fields.header_image'),
+            'DOCUMENT' => __('wba-filament::integration.fields.header_document'),
+            'VIDEO' => __('wba-filament::integration.fields.header_video'),
+            default => __('wba-filament::integration.fields.header_file'),
+        };
+    }
+
+    /**
      * Get helper text for header file upload field.
      */
     protected function getHeaderFileHelperText(Get $get): string
@@ -1108,9 +1173,30 @@ class SendWbaMessageBulkAction extends BulkAction
         return $sizeKb.' KB';
     }
 
+    /**
+     * Get the storage disk for header media uploads.
+     */
+    protected function getStorageDisk(): string
+    {
+        return config('wba.storage.disk', 'public');
+    }
+
+    /**
+     * Get the storage directory for header media uploads.
+     */
+    protected function getStorageDirectory(): string
+    {
+        return config('wba.storage.directory', 'wba-media');
+    }
+
     protected function templateHasParameters(Get $get): bool
     {
-        $template = $this->templateFromGet($get);
+        $templateId = $get('template_id');
+        if (! $templateId) {
+            return false;
+        }
+
+        $template = $this->getCachedTemplate($templateId);
 
         return $template && ! empty($template->parameters);
     }
@@ -1157,11 +1243,16 @@ class SendWbaMessageBulkAction extends BulkAction
 
         // Add WBA parameters first (with descriptive labels)
         if ($model instanceof HasWbaMessages) {
-            foreach ($this->wbaParameterMap($model) as $entry) {
-                $wbaParam = $entry['attribute'];
-                $key = "{$prefix}.{$wbaParam->getKey()}";
-                $label = $wbaParam->label ?? $wbaParam->name ?? $entry['method'];
-                $options[$key] = "⚡ {$label}";
+            $reflection = new \ReflectionClass($model);
+
+            foreach ($reflection->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+                $attributes = $method->getAttributes(\Asimnet\WbaFilament\Attributes\WbaParameter::class);
+                if (! empty($attributes)) {
+                    $wbaParam = $attributes[0]->newInstance();
+                    $key = "{$prefix}.{$wbaParam->getKey()}";
+                    $label = $wbaParam->label ?? $wbaParam->name ?? $method->getName();
+                    $options[$key] = "⚡ {$label}";
+                }
             }
         }
 
@@ -1178,8 +1269,14 @@ class SendWbaMessageBulkAction extends BulkAction
         $commonAttrs = ['id', 'name', 'title', 'email', 'phone', 'created_at', 'updated_at'];
         foreach ($commonAttrs as $attr) {
             $key = "{$prefix}.{$attr}";
-            if (! isset($options[$key]) && $this->wbaModelHasColumn($model, $attr)) {
-                $options[$key] = $attr;
+            if (! isset($options[$key])) {
+                try {
+                    if ($model->getConnection()->getSchemaBuilder()->hasColumn($model->getTable(), $attr)) {
+                        $options[$key] = $attr;
+                    }
+                } catch (\Exception $e) {
+                    // Ignore schema check errors
+                }
             }
         }
 
@@ -1225,9 +1322,16 @@ class SendWbaMessageBulkAction extends BulkAction
 
         // Check if it's a WBA parameter
         if ($model instanceof HasWbaMessages) {
-            $value = $this->resolveWbaParameterValue($model, $actualKey);
-            if ($value !== null) {
-                return $value;
+            $reflection = new \ReflectionClass($model);
+
+            foreach ($reflection->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+                $attributes = $method->getAttributes(\Asimnet\WbaFilament\Attributes\WbaParameter::class);
+                if (! empty($attributes)) {
+                    $wbaParam = $attributes[0]->newInstance();
+                    if ($wbaParam->getKey() === $actualKey) {
+                        return (string) $method->invoke($model);
+                    }
+                }
             }
         }
 

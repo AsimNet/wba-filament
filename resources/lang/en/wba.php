@@ -89,7 +89,7 @@ return [
         'message_queued' => 'Message queued for sending',
         'message_cancelled' => 'Message cancelled',
         'message_retry_queued' => 'Message queued for retry',
-        'templates_synced' => 'Synced :count templates from the provider',
+        'templates_synced' => 'Synced :count templates from Meta',
         'sync_failed' => 'Failed to sync templates',
         'cancel_failed' => 'Failed to cancel message - it may have already been sent',
         'template_created' => 'Template created successfully',
@@ -151,17 +151,6 @@ return [
         'day' => 'day',
         'days' => 'days',
         'ago' => 'ago',
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Errors
-    |--------------------------------------------------------------------------
-    */
-    'errors' => [
-        'unauthorized' => 'You are not authorized to perform this action',
-        'not_configured' => 'WhatsApp settings are incomplete',
-        'send_failed' => 'Failed to send the message',
     ],
 
     /*

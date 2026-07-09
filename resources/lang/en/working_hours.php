@@ -23,9 +23,6 @@ return [
         'send_out_of_hours_message_help' => 'Send an automatic message when receiving a message outside working hours',
         'out_of_hours_message' => 'Message Text',
         'out_of_hours_message_placeholder' => 'e.g., Thank you for contacting us. We are currently outside working hours. We will respond to you as soon as possible.',
-        'welcome_menu_cooldown_hours' => 'Welcome Menu Cooldown',
-        'welcome_menu_cooldown_hours_help' => 'Number of hours to wait before sending the welcome menu again to the same number',
-        'hours' => 'hours',
     ],
 
     'days' => [

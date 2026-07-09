@@ -30,20 +30,6 @@ return [
     'no_search_results' => 'No matching results',
     'search_results_count' => '{0} No results|{1} One result|[2,*] :count results',
     'load_older_messages' => 'Load older messages',
-    'load_more_chats' => 'Load more conversations',
-    'loading' => 'Loading...',
-    'filter_all' => 'All',
-    'filter_unread' => 'Unread',
-    'no_unread_conversations' => 'No unread conversations',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Connections
-    |--------------------------------------------------------------------------
-    */
-    'connection' => 'Connection',
-    'all_connections' => 'All connections',
-    'filter_by_connection' => 'Filter by connection',
 
     /*
     |--------------------------------------------------------------------------

@@ -3,3 +3,5 @@
 composer.lock
 .idea/
 .DS_Store
+/.agent-native/
+/.claude/

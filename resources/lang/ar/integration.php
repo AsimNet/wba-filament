@@ -31,7 +31,6 @@ return [
     */
     'fields' => [
         'phone' => 'رقم الهاتف',
-        'connection' => 'الاتصال',
         'template' => 'القالب',
         'parameter' => 'المتغير :number',
         'image_url' => 'رابط الصورة',
@@ -81,8 +80,6 @@ return [
     'notifications' => [
         'message_queued' => 'تم إضافة الرسالة لقائمة الإرسال',
         'send_failed' => 'فشل إرسال الرسالة',
-        'no_connection' => 'لا يوجد اتصال واتساب متاح للإرسال',
-        'no_valid_recipients' => 'لا يوجد مستلمون صالحون للإرسال',
         'bulk_queued' => 'تم إضافة :count رسالة لقائمة الإرسال',
         'bulk_failed' => 'فشل إرسال :count رسالة',
         'bulk_background_queued' => 'تم جدولة إرسال :count رسالة',

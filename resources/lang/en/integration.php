@@ -31,7 +31,6 @@ return [
     */
     'fields' => [
         'phone' => 'Phone Number',
-        'connection' => 'Connection',
         'template' => 'Template',
         'parameter' => 'Parameter :number',
         'image_url' => 'Image URL',
@@ -81,8 +80,6 @@ return [
     'notifications' => [
         'message_queued' => 'Message queued for sending',
         'send_failed' => 'Failed to send message',
-        'no_connection' => 'No WhatsApp connection is available to send from',
-        'no_valid_recipients' => 'No valid recipients to send to',
         'bulk_queued' => ':count messages queued for sending',
         'bulk_failed' => 'Failed to send :count messages',
         'bulk_background_queued' => ':count messages scheduled for sending',

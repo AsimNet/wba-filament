@@ -5,7 +5,6 @@ namespace Asimnet\WbaFilament\Models;
 use Asimnet\WbaFilament\Enums\MessageStatus;
 use Asimnet\WbaFilament\Events\MessageCancelled;
 use Asimnet\WbaFilament\WbaPlugin;
-use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -35,7 +34,7 @@ class WbaMessage extends Model
     /**
      * Latest webhook-driven status update timestamp.
      */
-    public function getLastStatusUpdatedAtAttribute(): ?Carbon
+    public function getLastStatusUpdatedAtAttribute(): ?\Carbon\Carbon
     {
         return collect([
             $this->read_at,
@@ -52,22 +51,6 @@ class WbaMessage extends Model
     public function template(): BelongsTo
     {
         return $this->belongsTo(WbaTemplate::class, 'template_id');
-    }
-
-    /**
-     * Connection this message was sent through.
-     */
-    public function connection(): BelongsTo
-    {
-        return $this->belongsTo(WbaConnection::resolveModelClass(), 'connection_id');
-    }
-
-    /**
-     * Campaign this message belongs to, when sent as part of a bulk send.
-     */
-    public function campaign(): BelongsTo
-    {
-        return $this->belongsTo(WbaCampaign::resolveModelClass(), 'campaign_id');
     }
 
     /**
@@ -263,18 +246,13 @@ class WbaMessage extends Model
     }
 
     /**
-     * Update status to failed.
-     *
-     * The reason is persisted to the dedicated `failure_reason` column (and an
-     * optional `failure_code`) as well as mirrored into metadata for back-compat.
+     * Update status to failed
      */
-    public function markAsFailed(string $reason, ?string $code = null): void
+    public function markAsFailed(string $reason): void
     {
         $this->update([
             'status' => MessageStatus::Failed,
             'failed_at' => now(),
-            'failure_code' => $code,
-            'failure_reason' => $reason,
             'metadata' => array_merge($this->metadata ?? [], [
                 'failure_reason' => $reason,
             ]),
@@ -284,7 +262,7 @@ class WbaMessage extends Model
     /**
      * Calculate and set the cancellable_until timestamp
      */
-    public static function calculateCancellableUntil(): Carbon
+    public static function calculateCancellableUntil(): \Carbon\Carbon
     {
         $minutes = config('wba.cancellation_window', 1);
 

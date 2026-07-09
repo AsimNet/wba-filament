@@ -2,15 +2,12 @@
 
 namespace Asimnet\WbaFilament\Filament\Resources;
 
-use Asimnet\WbaFilament\Enums\ParameterTransformer;
 use Asimnet\WbaFilament\Enums\TemplateCategory;
 use Asimnet\WbaFilament\Filament\Resources\WbaTemplateResource\Pages;
-use Asimnet\WbaFilament\Models\WbaConnection;
 use Asimnet\WbaFilament\Models\WbaTemplate;
 use Asimnet\WbaFilament\Services\MetaApiClient;
 use Asimnet\WbaFilament\Services\TemplateSubmissionService;
 use Asimnet\WbaFilament\Services\TemplateSyncService;
-use Asimnet\WbaFilament\Support\WbaAuthorization;
 use Asimnet\WbaFilament\WbaPlugin;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -33,14 +30,9 @@ class WbaTemplateResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-text';
 
-    public static function canAccess(): bool
-    {
-        return WbaAuthorization::canManageTemplates();
-    }
-
     public static function shouldRegisterNavigation(): bool
     {
-        return WbaAuthorization::canManageTemplates() && MetaApiClient::hasValidConnection();
+        return MetaApiClient::hasValidConnection();
     }
 
     public static function getNavigationGroup(): ?string
@@ -258,7 +250,7 @@ class WbaTemplateResource extends Resource
 
                             FormInputs\Select::make('transformer')
                                 ->label(__('wba-filament::templates.fields.transformer'))
-                                ->options(ParameterTransformer::options())
+                                ->options(\Asimnet\WbaFilament\Enums\ParameterTransformer::options())
                                 ->searchable()
                                 ->helperText(__('wba-filament::templates.fields.transformer_help')),
                         ])
@@ -270,44 +262,6 @@ class WbaTemplateResource extends Resource
                         ->collapsible(),
                 ])
                 ->description(__('wba-filament::templates.sections.parameters_description')),
-
-            Layout\Section::make(__('wba-filament::templates.sections.variable_map'))
-                ->description(__('wba-filament::templates.sections.variable_map_description'))
-                ->schema([
-                    FormInputs\Repeater::make('variable_map_rows')
-                        ->label(__('wba-filament::templates.fields.variable_map'))
-                        ->hiddenLabel()
-                        ->addable(false)
-                        ->deletable(false)
-                        ->reorderable(false)
-                        ->dehydrated()
-                        ->schema([
-                            FormInputs\TextInput::make('placeholder')
-                                ->label(__('wba-filament::templates.fields.variable_placeholder'))
-                                ->helperText(__('wba-filament::templates.fields.variable_placeholder_help'))
-                                ->disabled()
-                                ->dehydrated(),
-
-                            FormInputs\Hidden::make('source')
-                                ->dehydrated(),
-
-                            FormInputs\TextInput::make('name')
-                                ->label(__('wba-filament::templates.fields.variable_name'))
-                                ->helperText(__('wba-filament::templates.fields.variable_name_help'))
-                                ->dehydrated()
-                                ->maxLength(255),
-
-                            FormInputs\TextInput::make('sample')
-                                ->label(__('wba-filament::templates.fields.variable_sample'))
-                                ->helperText(__('wba-filament::templates.fields.variable_sample_help'))
-                                ->dehydrated()
-                                ->maxLength(255),
-                        ])
-                        ->columns(3)
-                        ->columnSpanFull(),
-                ])
-                ->collapsible()
-                ->visible(fn (?WbaTemplate $record): bool => $record !== null && ! empty($record->variable_map)),
 
             Layout\Section::make(__('wba-filament::templates.sections.example_data'))
                 ->schema([
@@ -433,63 +387,7 @@ class WbaTemplateResource extends Resource
             $data['template_buttons'] = $buttons['buttons'];
         }
 
-        $data['variable_map_rows'] = static::variableMapToRows($data['variable_map'] ?? []);
-
         return $data;
-    }
-
-    /**
-     * Convert the keyed variable_map into Repeater rows for editing.
-     *
-     * @param  array<string, array{name?: string|null, sample?: string|null, source?: string|null}>|null  $variableMap
-     * @return array<int, array{placeholder: string, name: string|null, sample: string|null, source: string|null}>
-     */
-    public static function variableMapToRows(?array $variableMap): array
-    {
-        $rows = [];
-
-        foreach ($variableMap ?? [] as $placeholder => $entry) {
-            $entry = is_array($entry) ? $entry : [];
-
-            $rows[] = [
-                'placeholder' => (string) $placeholder,
-                'name' => $entry['name'] ?? null,
-                'sample' => $entry['sample'] ?? null,
-                'source' => $entry['source'] ?? 'body',
-            ];
-        }
-
-        return $rows;
-    }
-
-    /**
-     * Convert edited Repeater rows back into the keyed variable_map shape.
-     *
-     * @param  array<int, array{placeholder?: string, name?: string|null, sample?: string|null, source?: string|null}>|null  $rows
-     * @return array<string, array{name: string|null, sample: string|null, source: string}>
-     */
-    public static function rowsToVariableMap(?array $rows): array
-    {
-        $map = [];
-
-        foreach ($rows ?? [] as $row) {
-            $placeholder = $row['placeholder'] ?? null;
-
-            if (! is_string($placeholder) || $placeholder === '') {
-                continue;
-            }
-
-            $name = $row['name'] ?? null;
-            $sample = $row['sample'] ?? null;
-
-            $map[$placeholder] = [
-                'name' => $name === '' ? null : $name,
-                'sample' => $sample === '' ? null : $sample,
-                'source' => $row['source'] ?? 'body',
-            ];
-        }
-
-        return $map;
     }
 
     /**
@@ -537,12 +435,8 @@ class WbaTemplateResource extends Resource
 
         $data['components'] = $components;
 
-        if (array_key_exists('variable_map_rows', $data)) {
-            $data['variable_map'] = static::rowsToVariableMap($data['variable_map_rows']);
-        }
-
         // Remove virtual fields
-        unset($data['header_format'], $data['header_text'], $data['body_text'], $data['footer_text'], $data['template_buttons'], $data['variable_map_rows']);
+        unset($data['header_format'], $data['header_text'], $data['body_text'], $data['footer_text'], $data['template_buttons']);
 
         return $data;
     }
@@ -638,7 +532,20 @@ class WbaTemplateResource extends Resource
                     ->label(__('wba-filament::templates.filters.is_active')),
             ])
             ->headerActions([
-                static::syncTemplatesAction(),
+                Action::make('sync_templates')
+                    ->label(__('wba-filament::templates.actions.sync'))
+                    ->icon('heroicon-o-arrow-path')
+                    ->action(function () {
+                        $count = app(TemplateSyncService::class)->syncFromMeta();
+
+                        Notification::make()
+                            ->success()
+                            ->title(__('wba-filament::wba.notifications.templates_synced', ['count' => $count]))
+                            ->send();
+                    })
+                    ->requiresConfirmation()
+                    ->modalHeading(__('wba-filament::templates.actions.sync'))
+                    ->modalDescription(__('wba-filament::templates.actions.sync_description')),
             ])
             ->actions([
                 ActionGroup::make([
@@ -714,77 +621,18 @@ class WbaTemplateResource extends Resource
             ->emptyStateHeading(__('wba-filament::templates.table.empty'))
             ->emptyStateDescription(__('wba-filament::templates.table.empty_description'))
             ->emptyStateActions([
-                static::syncTemplatesAction('sync'),
+                Action::make('sync')
+                    ->label(__('wba-filament::templates.actions.sync'))
+                    ->icon('heroicon-o-arrow-path')
+                    ->action(function () {
+                        $count = app(TemplateSyncService::class)->syncFromMeta();
+
+                        Notification::make()
+                            ->success()
+                            ->title(__('wba-filament::wba.notifications.templates_synced', ['count' => $count]))
+                            ->send();
+                    }),
             ]);
-    }
-
-    /**
-     * The "Sync templates" action: picks a connection (defaults to the default
-     * connection) and runs the connection-aware {@see TemplateSyncService::syncFor()},
-     * preserving admin-named variables on unchanged templates. Gated by the
-     * manage-templates ability.
-     */
-    public static function syncTemplatesAction(string $name = 'sync_templates'): Action
-    {
-        return Action::make($name)
-            ->label(__('wba-filament::templates.actions.sync'))
-            ->icon('heroicon-o-arrow-path')
-            ->visible(fn (): bool => WbaAuthorization::canManageTemplates())
-            ->schema([
-                FormInputs\Select::make('connection_id')
-                    ->label(__('wba-filament::templates.actions.sync_connection'))
-                    ->helperText(__('wba-filament::templates.actions.sync_connection_help'))
-                    ->options(fn (): array => static::connectionOptions())
-                    ->default(fn () => WbaConnection::resolveDefault()?->getKey())
-                    ->native(false),
-            ])
-            ->modalHeading(__('wba-filament::templates.actions.sync'))
-            ->modalDescription(__('wba-filament::templates.actions.sync_description'))
-            ->action(function (array $data): void {
-                $service = app(TemplateSyncService::class);
-
-                $connection = isset($data['connection_id'])
-                    ? WbaConnection::query()->find($data['connection_id'])
-                    : null;
-
-                $connection ??= WbaConnection::resolveDefault();
-
-                if (! $connection instanceof WbaConnection) {
-                    Notification::make()
-                        ->warning()
-                        ->title(__('wba-filament::templates.actions.sync_no_connection'))
-                        ->send();
-
-                    return;
-                }
-
-                $count = $service->syncFor($connection);
-
-                Notification::make()
-                    ->success()
-                    ->title(__('wba-filament::wba.notifications.templates_synced', ['count' => $count]))
-                    ->send();
-            });
-    }
-
-    /**
-     * Connection options for the sync action, keyed by id.
-     *
-     * @return array<int, string>
-     */
-    protected static function connectionOptions(): array
-    {
-        return WbaConnection::query()
-            ->active()
-            ->orderByDesc('is_default')
-            ->orderBy('name')
-            ->get()
-            ->mapWithKeys(fn (WbaConnection $connection): array => [
-                $connection->getKey() => $connection->is_default
-                    ? __('wba-filament::templates.actions.sync_connection_default', ['name' => $connection->name])
-                    : $connection->name,
-            ])
-            ->all();
     }
 
     public static function getRelations(): array

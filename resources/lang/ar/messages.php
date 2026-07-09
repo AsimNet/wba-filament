@@ -48,7 +48,6 @@ return [
         'updated_at' => 'آخر تحديث',
         'last_status_updated_at' => 'آخر تحديث للحالة (وِب هوك)',
         'failure_reason' => 'سبب الفشل',
-        'failure_code' => 'رمز الفشل',
     ],
 
     /*
@@ -77,9 +76,6 @@ return [
     'filters' => [
         'status' => 'الحالة',
         'template' => 'القالب',
-        'connection' => 'الاتصال',
-        'campaign' => 'الحملة',
-        'recipient' => 'المستلم',
         'cancellable' => 'قابل للإلغاء',
         'waba_message_id' => 'معرف رسالة WABA',
         'missing_waba_id' => 'بدون معرف WABA',

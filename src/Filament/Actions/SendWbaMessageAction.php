@@ -2,8 +2,8 @@
 
 namespace Asimnet\WbaFilament\Filament\Actions;
 
-use Asimnet\WbaFilament\Concerns\ResolvesWbaSendForm;
 use Asimnet\WbaFilament\Contracts\HasWbaMessages;
+use Asimnet\WbaFilament\Enums\HeaderFormat;
 use Asimnet\WbaFilament\Facades\Wba;
 use Asimnet\WbaFilament\Models\WbaTemplate;
 use Closure;
@@ -31,11 +31,7 @@ use Illuminate\Support\HtmlString;
  */
 class SendWbaMessageAction extends Action
 {
-    use ResolvesWbaSendForm;
-
     protected ?int $preselectedTemplateId = null;
-
-    protected ?int $preselectedConnectionId = null;
 
     protected bool $showPreview = true;
 
@@ -48,6 +44,11 @@ class SendWbaMessageAction extends Action
     protected ?Closure $parametersResolver = null;
 
     protected ?Closure $headerMediaResolver = null;
+
+    /**
+     * @deprecated Use headerMediaResolver instead
+     */
+    protected ?Closure $imageUrlResolver = null;
 
     public static function getDefaultName(): ?string
     {
@@ -74,17 +75,6 @@ class SendWbaMessageAction extends Action
     public function template(int $templateId): static
     {
         $this->preselectedTemplateId = $templateId;
-
-        return $this;
-    }
-
-    /**
-     * Preselect a specific connection. When set, the connection picker is hidden
-     * and the message is sent through this connection.
-     */
-    public function connection(int $connectionId): static
-    {
-        $this->preselectedConnectionId = $connectionId;
 
         return $this;
     }
@@ -132,26 +122,6 @@ class SendWbaMessageAction extends Action
     }
 
     /**
-     * Custom phone resolver closure (canonical name).
-     *
-     * @param  Closure(Model): ?string  $callback
-     */
-    public function phoneResolver(Closure $callback): static
-    {
-        return $this->phoneUsing($callback);
-    }
-
-    /**
-     * Custom parameters resolver closure (canonical name).
-     *
-     * @param  Closure(Model, WbaTemplate): array<int|string, mixed>  $callback
-     */
-    public function parametersResolver(Closure $callback): static
-    {
-        return $this->parametersUsing($callback);
-    }
-
-    /**
      * Custom parameters resolver callback.
      *
      * @param  Closure(Model, WbaTemplate): array  $callback
@@ -182,6 +152,20 @@ class SendWbaMessageAction extends Action
         return $this;
     }
 
+    /**
+     * Custom image URL resolver callback.
+     *
+     * @deprecated Use headerMediaUsing() instead for full media type support.
+     *
+     * @param  Closure(Model): ?string  $callback
+     */
+    public function imageUrlUsing(Closure $callback): static
+    {
+        $this->imageUrlResolver = $callback;
+
+        return $this;
+    }
+
     protected function buildForm(Model $record): array
     {
         $phone = $this->resolvePhone($record);
@@ -193,15 +177,6 @@ class SendWbaMessageAction extends Action
                 ->required()
                 ->tel()
                 ->disabled($phone !== null)
-                ->dehydrated(),
-
-            FormInputs\Select::make('connection_id')
-                ->label(__('wba-filament::integration.fields.connection'))
-                ->options(fn () => $this->getConnectionOptions())
-                ->default($this->preselectedConnectionId ?? $this->defaultConnectionId())
-                ->searchable()
-                ->required()
-                ->visible($this->preselectedConnectionId === null)
                 ->dehydrated(),
 
             FormInputs\Select::make('template_id')
@@ -221,9 +196,35 @@ class SendWbaMessageAction extends Action
             ->visible(fn (Get $get) => $this->hasTemplateParameters($get));
 
         // Header media section for templates with media headers (IMAGE, DOCUMENT, VIDEO)
-        $components[] = $this->headerMediaSection(
-            urlDefault: fn () => $this->resolveHeaderUrl($record),
-        );
+        $components[] = Section::make(__('wba-filament::integration.sections.header_media'))
+            ->schema([
+                // File upload field
+                FormInputs\FileUpload::make('header_file')
+                    ->label(fn (Get $get) => $this->getHeaderFileLabel($get))
+                    ->disk($this->getStorageDisk())
+                    ->directory($this->getStorageDirectory())
+                    ->visibility('public')
+                    ->acceptedFileTypes(fn (Get $get) => $this->getAcceptedFileTypes($get))
+                    ->maxSize(fn (Get $get) => $this->getMaxFileSizeKb($get))
+                    ->helperText(fn (Get $get) => $this->getHeaderFileHelperText($get))
+                    ->live(),
+
+                // Or URL input (alternative)
+                FormInputs\TextInput::make('header_url')
+                    ->label(__('wba-filament::integration.fields.header_url'))
+                    ->url()
+                    ->placeholder('https://example.com/file.pdf')
+                    ->default(fn () => $this->resolveHeaderUrl($record))
+                    ->helperText(__('wba-filament::integration.fields.header_url_helper'))
+                    ->visible(fn (Get $get) => empty($get('header_file'))),
+
+                // Filename for document headers
+                FormInputs\TextInput::make('header_filename')
+                    ->label(__('wba-filament::integration.fields.header_filename'))
+                    ->placeholder(__('wba-filament::integration.fields.header_filename_placeholder'))
+                    ->visible(fn (Get $get) => $this->templateRequiresFilename($get)),
+            ])
+            ->visible(fn (Get $get) => $this->templateHasMediaHeader($get));
 
         // Scheduling section
         if ($this->allowScheduling) {
@@ -286,24 +287,15 @@ class SendWbaMessageAction extends Action
         try {
             $phone = $data['phone'];
             $templateId = $data['template_id'];
-            $parameters = $this->resolveParametersForSend($record, $templateId, $data);
+            $parameters = array_values($data['parameters'] ?? []);
             $scheduledAt = ($data['schedule'] ?? false) ? ($data['scheduled_at'] ?? null) : null;
-
-            $connection = $this->resolveConnection($data);
-            if (! $connection) {
-                Notification::make()
-                    ->danger()
-                    ->title(__('wba-filament::integration.notifications.no_connection'))
-                    ->send();
-
-                return;
-            }
 
             // Build header media metadata
             $metadata = $this->buildHeaderMetadata($data, $templateId);
 
-            Wba::dispatchToConnection(
-                connection: $connection,
+            // Always use facade directly to avoid parameter duplication
+            // The form already contains the extracted/edited parameters
+            Wba::send(
                 phone: $phone,
                 templateId: $templateId,
                 parameters: $parameters,
@@ -324,31 +316,6 @@ class SendWbaMessageAction extends Action
                 ->body($e->getMessage())
                 ->send();
         }
-    }
-
-    /**
-     * Resolve the ordered parameter values to send.
-     *
-     * A configured {@see self::parametersResolver()} closure takes precedence and
-     * its values are merged on top of the modal-entered values.
-     *
-     * @return array<int, mixed>
-     */
-    protected function resolveParametersForSend(Model $record, int $templateId, array $data): array
-    {
-        $parameters = array_values($data['parameters'] ?? []);
-
-        if ($this->parametersResolver) {
-            $template = WbaTemplate::find($templateId);
-            if ($template) {
-                $resolved = array_values(($this->parametersResolver)($record, $template));
-                foreach ($resolved as $index => $value) {
-                    $parameters[$index] = $value;
-                }
-            }
-        }
-
-        return $parameters;
     }
 
     /**
@@ -397,6 +364,16 @@ class SendWbaMessageAction extends Action
         return $metadata;
     }
 
+    /**
+     * Extract filename from URL.
+     */
+    protected function extractFilename(string $url): string
+    {
+        $path = parse_url($url, PHP_URL_PATH);
+
+        return $path ? basename($path) : 'document.pdf';
+    }
+
     protected function canSendMessage(Model $record): bool
     {
         $phone = $this->resolvePhone($record);
@@ -438,11 +415,29 @@ class SendWbaMessageAction extends Action
     }
 
     /**
+     * Resolve header media from record.
+     */
+    protected function resolveHeaderMedia(Model $record, ?WbaTemplate $template): array|string|null
+    {
+        if ($this->headerMediaResolver) {
+            return ($this->headerMediaResolver)($record, $template);
+        }
+
+        // Fall back to deprecated imageUrlResolver
+        if ($this->imageUrlResolver) {
+            return ($this->imageUrlResolver)($record);
+        }
+
+        return null;
+    }
+
+    /**
      * Resolve header URL from record for form default value.
      */
     protected function resolveHeaderUrl(Model $record): ?string
     {
-        $template = $this->resolveTemplate($this->preselectedTemplateId);
+        $templateId = $this->preselectedTemplateId;
+        $template = $templateId ? WbaTemplate::find($templateId) : null;
 
         $media = $this->resolveHeaderMedia($record, $template);
 
@@ -457,11 +452,148 @@ class SendWbaMessageAction extends Action
         return null;
     }
 
+    /**
+     * @deprecated Use resolveHeaderMedia instead
+     */
+    protected function resolveImageUrl(Model $record): ?string
+    {
+        if ($this->imageUrlResolver) {
+            return ($this->imageUrlResolver)($record);
+        }
+
+        return null;
+    }
+
+    protected function getTemplateOptions(): array
+    {
+        return WbaTemplate::active()
+            ->approved()
+            ->get()
+            ->mapWithKeys(fn (WbaTemplate $template) => [
+                $template->id => "{$template->name} ({$template->language})",
+            ])
+            ->toArray();
+    }
+
     protected function hasTemplateParameters(Get $get): bool
     {
-        $template = $this->templateFromGet($get);
+        $templateId = $get('template_id');
+        if (! $templateId) {
+            return false;
+        }
+
+        $template = WbaTemplate::find($templateId);
 
         return $template && ! empty($template->parameters);
+    }
+
+    protected function templateHasImageHeader(Get $get): bool
+    {
+        $templateId = $get('template_id');
+        if (! $templateId) {
+            return false;
+        }
+
+        $template = WbaTemplate::find($templateId);
+
+        return $template?->hasImageHeader() ?? false;
+    }
+
+    /**
+     * Check if the selected template has a media header (IMAGE, DOCUMENT, or VIDEO).
+     */
+    protected function templateHasMediaHeader(Get $get): bool
+    {
+        $templateId = $get('template_id');
+        if (! $templateId) {
+            return false;
+        }
+
+        $template = WbaTemplate::find($templateId);
+
+        return $template?->hasMediaHeader() ?? false;
+    }
+
+    /**
+     * Check if the selected template requires a filename (for DOCUMENT headers).
+     */
+    protected function templateRequiresFilename(Get $get): bool
+    {
+        $templateId = $get('template_id');
+        if (! $templateId) {
+            return false;
+        }
+
+        $template = WbaTemplate::find($templateId);
+
+        return $template?->headerRequiresFilename() ?? false;
+    }
+
+    /**
+     * Get the header format for the selected template.
+     */
+    protected function getTemplateHeaderFormat(Get $get): ?string
+    {
+        $templateId = $get('template_id');
+        if (! $templateId) {
+            return null;
+        }
+
+        $template = WbaTemplate::find($templateId);
+
+        return $template?->getHeaderFormat();
+    }
+
+    /**
+     * Get the header format enum for the selected template.
+     */
+    protected function getTemplateHeaderFormatEnum(Get $get): ?HeaderFormat
+    {
+        $templateId = $get('template_id');
+        if (! $templateId) {
+            return null;
+        }
+
+        $template = WbaTemplate::find($templateId);
+
+        return $template?->getHeaderFormatEnum();
+    }
+
+    /**
+     * Get accepted file types for the header upload based on template type.
+     *
+     * @return array<string>
+     */
+    protected function getAcceptedFileTypes(Get $get): array
+    {
+        $formatEnum = $this->getTemplateHeaderFormatEnum($get);
+
+        return $formatEnum?->getAcceptedMimeTypes() ?? [];
+    }
+
+    /**
+     * Get maximum file size in KB for the header upload.
+     */
+    protected function getMaxFileSizeKb(Get $get): int
+    {
+        $formatEnum = $this->getTemplateHeaderFormatEnum($get);
+
+        return $formatEnum?->getMaxFileSizeKb() ?? 5 * 1024; // Default 5MB
+    }
+
+    /**
+     * Get the label for the header file upload field.
+     */
+    protected function getHeaderFileLabel(Get $get): string
+    {
+        $format = $this->getTemplateHeaderFormat($get);
+
+        return match ($format) {
+            'IMAGE' => __('wba-filament::integration.fields.header_image'),
+            'DOCUMENT' => __('wba-filament::integration.fields.header_document'),
+            'VIDEO' => __('wba-filament::integration.fields.header_video'),
+            default => __('wba-filament::integration.fields.header_file'),
+        };
     }
 
     /**
@@ -496,6 +628,22 @@ class SendWbaMessageAction extends Action
         return round($bytes / 1024).' KB';
     }
 
+    /**
+     * Get the storage disk for header media files.
+     */
+    protected function getStorageDisk(): string
+    {
+        return config('wba.storage.disk', 'public');
+    }
+
+    /**
+     * Get the storage directory for header media files.
+     */
+    protected function getStorageDirectory(): string
+    {
+        return config('wba.storage.directory', 'wba-media');
+    }
+
     protected function generatePreview(Get $get): HtmlString
     {
         $templateId = $get('template_id');
@@ -503,7 +651,7 @@ class SendWbaMessageAction extends Action
             return new HtmlString('<span class="text-gray-400">'.__('wba-filament::integration.preview.select_template').'</span>');
         }
 
-        $template = $this->resolveTemplate($templateId);
+        $template = WbaTemplate::find($templateId);
         if (! $template) {
             return new HtmlString('<span class="text-gray-400">'.__('wba-filament::integration.preview.template_not_found').'</span>');
         }

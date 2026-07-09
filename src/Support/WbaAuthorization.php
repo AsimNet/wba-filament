@@ -23,14 +23,6 @@ class WbaAuthorization
     }
 
     /**
-     * Check if the user can manage connections.
-     */
-    public static function canManageConnections(?Authenticatable $user = null): bool
-    {
-        return self::check('manage_connections', $user);
-    }
-
-    /**
      * Check if the user can manage templates.
      */
     public static function canManageTemplates(?Authenticatable $user = null): bool

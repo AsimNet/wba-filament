@@ -24,11 +24,6 @@ class WbaInteractiveMenuResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-squares-2x2';
 
-    public static function canAccess(): bool
-    {
-        return WbaAuthorization::canAccessChatCenter();
-    }
-
     public static function shouldRegisterNavigation(): bool
     {
         return MetaApiClient::hasValidConnection() && WbaAuthorization::canAccessChatCenter();

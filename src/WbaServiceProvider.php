@@ -3,17 +3,9 @@
 namespace Asimnet\WbaFilament;
 
 use Asimnet\WbaFilament\Console\MmLiteStatusCommand;
-use Asimnet\WbaFilament\Contracts\ConnectionResolver;
-use Asimnet\WbaFilament\Contracts\ContactResolver;
-use Asimnet\WbaFilament\Contracts\LicenseGate;
 use Asimnet\WbaFilament\Http\Controllers\WebhookController;
-use Asimnet\WbaFilament\Licensing\AllowAllLicenseGate;
-use Asimnet\WbaFilament\Resolvers\DefaultConnectionResolver;
-use Asimnet\WbaFilament\Resolvers\DefaultContactResolver;
-use Asimnet\WbaFilament\Services\FaalApiClient;
 use Asimnet\WbaFilament\Services\MetaApiClient;
 use Asimnet\WbaFilament\Services\TemplateSyncService;
-use Asimnet\WbaFilament\Services\WbaProviderManager;
 use Asimnet\WbaFilament\Services\WbaService;
 use Asimnet\WbaFilament\Support\InteractiveMenuHandlerRegistry;
 use Filament\Support\Assets\Css;
@@ -38,16 +30,11 @@ class WbaServiceProvider extends PackageServiceProvider
             ->name(static::$name)
             ->hasConfigFile('wba')
             ->hasMigrations([
-                'create_wba_connections_table',
                 'create_wba_templates_table',
                 'create_wba_messages_table',
-                'create_wba_campaigns_table',
                 'create_wba_conversations_table',
                 'add_read_at_to_wba_conversations_table',
                 'create_wba_reactions_table',
-                'create_wba_quick_replies_table',
-                'create_wba_interactive_menus_table',
-                'create_wba_working_hours_table',
             ])
             ->hasTranslations()
             ->hasViews(static::$viewNamespace)
@@ -72,41 +59,15 @@ class WbaServiceProvider extends PackageServiceProvider
             return new MetaApiClient;
         });
 
-        $this->app->scoped(FaalApiClient::class, function ($app) {
-            return new FaalApiClient;
-        });
-
-        $this->app->scoped(WbaProviderManager::class, function ($app) {
-            return new WbaProviderManager;
-        });
-
         $this->app->scoped(TemplateSyncService::class, function ($app) {
-            return new TemplateSyncService($app->make(WbaProviderManager::class));
+            return new TemplateSyncService($app->make(MetaApiClient::class));
         });
 
         $this->app->scoped(WbaService::class, function ($app) {
             return new WbaService(
-                $app->make(TemplateSyncService::class),
-                $app->make(WbaProviderManager::class),
+                $app->make(MetaApiClient::class),
+                $app->make(TemplateSyncService::class)
             );
-        });
-
-        // Host-integration contracts. Resolve the configured implementation,
-        // falling back to the package's permissive default so the binding never
-        // breaks even when the published config omits the key (shallow merge).
-        $this->app->bind(ConnectionResolver::class, function ($app) {
-            return $app->make(config('wba.contracts.connection_resolver') ?: DefaultConnectionResolver::class);
-        });
-
-        $this->app->bind(ContactResolver::class, function ($app) {
-            return $app->make(config('wba.contracts.contact_resolver') ?: DefaultContactResolver::class);
-        });
-
-        // License gate. Defaults to the permissive AllowAllLicenseGate so the
-        // package is turnkey (never blocks install/tests/demos). Real Paddle or
-        // private-registry fulfillment binds its own gate via config.
-        $this->app->bind(LicenseGate::class, function ($app) {
-            return $app->make(config('wba.license.gate') ?: AllowAllLicenseGate::class);
         });
 
         // Registry for interactive menu handlers
@@ -145,30 +106,19 @@ class WbaServiceProvider extends PackageServiceProvider
 
     protected function registerWebhookRoutes(): void
     {
-        if (! config('wba.webhook.enabled', true)) {
-            return;
+        if (config('wba.webhook.enabled', true)) {
+            Route::middleware(config('wba.webhook.middleware', ['api']))
+                ->prefix(config('wba.webhook.prefix', 'api/wba'))
+                ->group(function () {
+                    // GET for Meta webhook verification
+                    Route::get('webhook', [WebhookController::class, 'verify'])
+                        ->name('wba.webhook.verify');
+
+                    // POST for webhook events
+                    Route::post('webhook', [WebhookController::class, 'handle'])
+                        ->name('wba.webhook');
+                });
         }
-
-        Route::middleware(config('wba.webhook.middleware', ['api']))
-            ->prefix(config('wba.webhook.prefix', 'api/wba'))
-            ->group(function () {
-                // Connection-scoped routes (preferred). Each connection registers
-                // its own webhook URL with its provider so verify/parse use that
-                // connection's provider + secret.
-                Route::get('webhook/{connection}', [WebhookController::class, 'verifyConnection'])
-                    ->name('wba.webhook.connection.verify');
-
-                Route::post('webhook/{connection}', [WebhookController::class, 'handleConnection'])
-                    ->name('wba.webhook.connection');
-
-                // Legacy non-scoped routes (back-compat): use the default provider
-                // and config-level verify token/secret.
-                Route::get('webhook', [WebhookController::class, 'verify'])
-                    ->name('wba.webhook.verify');
-
-                Route::post('webhook', [WebhookController::class, 'handle'])
-                    ->name('wba.webhook');
-            });
     }
 
     protected function registerBroadcastChannels(): void

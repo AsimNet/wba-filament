@@ -8,13 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Idempotent: the create_wba_conversations_table migration already ships
-        // read_at and its index, so for a fresh install this is a no-op. It only
-        // does work on legacy installs whose create migration predates read_at.
-        if (Schema::hasColumn('wba_conversations', 'read_at')) {
-            return;
-        }
-
         Schema::table('wba_conversations', function (Blueprint $table) {
             $table->timestamp('read_at')->nullable()->after('message_timestamp');
             $table->index(['direction', 'read_at']);
@@ -23,10 +16,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (! Schema::hasColumn('wba_conversations', 'read_at')) {
-            return;
-        }
-
         Schema::table('wba_conversations', function (Blueprint $table) {
             $table->dropIndex(['direction', 'read_at']);
             $table->dropColumn('read_at');

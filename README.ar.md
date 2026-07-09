@@ -269,7 +269,7 @@ public function table(Table $table): Table
                 ->template(1)  // اختيار القالب مسبقاً
                 ->showPreview(true)
                 ->allowScheduling(true)
-                ->headerMediaUsing(fn ($record, $template) => ['type' => 'image', 'url' => $record->getImageUrl()]),
+                ->imageUrlUsing(fn ($record) => $record->getImageUrl()),
         ]);
 }
 ```
@@ -299,7 +299,7 @@ SendWbaMessageAction::make()
         $record->getName(),
         $record->getOrderNumber(),
     ])
-    ->headerMediaUsing(fn (Model $record, ?WbaTemplate $template) => ['type' => 'image', 'url' => $record->getImageUrl()]);
+    ->imageUrlUsing(fn (Model $record) => $record->getImageUrl());
 ```
 
 ## الأحداث

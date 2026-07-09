@@ -5,12 +5,10 @@ namespace Asimnet\WbaFilament\Filament\Pages;
 use Asimnet\WbaFilament\Contracts\ContactResolverContract;
 use Asimnet\WbaFilament\Events\ConversationMessageSent;
 use Asimnet\WbaFilament\Events\ReactionSent;
-use Asimnet\WbaFilament\Models\WbaConnection;
 use Asimnet\WbaFilament\Models\WbaConversation;
 use Asimnet\WbaFilament\Models\WbaQuickReply;
 use Asimnet\WbaFilament\Models\WbaReaction;
 use Asimnet\WbaFilament\Services\MetaApiClient;
-use Asimnet\WbaFilament\Services\WbaProviderManager;
 use Asimnet\WbaFilament\Support\WbaAuthorization;
 use Asimnet\WbaFilament\WbaPlugin;
 use Filament\Notifications\Notification;
@@ -27,11 +25,7 @@ class ChatCenter extends Page
 
     public static function shouldRegisterNavigation(): bool
     {
-        try {
-            return app(WbaProviderManager::class)->default()->isConfigured();
-        } catch (\Throwable) {
-            return false;
-        }
+        return MetaApiClient::hasValidConnection();
     }
 
     protected string $view = 'wba-filament::filament.pages.chat-center';
@@ -63,18 +57,6 @@ class ChatCenter extends Page
     public bool $isLoadingMoreChats = false;
 
     public string $chatFilter = 'all'; // 'all' or 'unread'
-
-    /**
-     * The connection currently scoping the conversation list (null = all connections).
-     */
-    public ?int $connectionId = null;
-
-    /**
-     * Active connections available for filtering, keyed by id.
-     *
-     * @var array<int, string>
-     */
-    public array $connectionOptions = [];
 
     public int $messagesPerPage = 50;
 
@@ -192,66 +174,8 @@ class ChatCenter extends Page
 
     public function mount(): void
     {
-        $this->loadConnectionOptions();
         $this->loadChats(showLoading: true);
         $this->loadQuickReplies();
-    }
-
-    /**
-     * Load the active connections used for filtering/scoping the chat list.
-     *
-     * When exactly one active connection exists we silently scope to it (no
-     * selector is shown). With multiple connections the list is unscoped by
-     * default and a selector is offered.
-     */
-    public function loadConnectionOptions(): void
-    {
-        try {
-            $this->connectionOptions = WbaConnection::query()
-                ->where('is_active', true)
-                ->orderByDesc('is_default')
-                ->orderBy('name')
-                ->pluck('name', 'id')
-                ->all();
-        } catch (\Throwable $e) {
-            report($e);
-            $this->connectionOptions = [];
-        }
-
-        // Silently scope to the only connection when there is exactly one.
-        if (count($this->connectionOptions) === 1) {
-            $this->connectionId = (int) array_key_first($this->connectionOptions);
-        }
-    }
-
-    /**
-     * Whether to show the connection selector (more than one active connection).
-     */
-    public function shouldShowConnectionFilter(): bool
-    {
-        return count($this->connectionOptions) > 1;
-    }
-
-    /**
-     * Switch the conversation list to a specific connection (or all).
-     */
-    public function setConnectionFilter(?int $connectionId): void
-    {
-        $connectionId = $connectionId !== null ? (int) $connectionId : null;
-
-        if ($connectionId !== null && ! array_key_exists($connectionId, $this->connectionOptions)) {
-            return;
-        }
-
-        if ($this->connectionId === $connectionId) {
-            return;
-        }
-
-        $this->connectionId = $connectionId;
-        $this->selectedPhone = null;
-        $this->selectedChat = null;
-        $this->messages = [];
-        $this->loadChats(showLoading: true);
     }
 
     /**
@@ -259,10 +183,7 @@ class ChatCenter extends Page
      */
     public function getListeners(): array
     {
-        // Echo listeners are only registered when real-time is enabled AND the
-        // configured driver is 'echo'. With realtime disabled or in 'polling'
-        // mode no Echo subscriptions are bound (the view polls instead).
-        if (! config('wba.realtime.enabled', true) || config('wba.realtime.driver', 'echo') !== 'echo') {
+        if (config('wba.realtime.driver') !== 'echo') {
             return [];
         }
 
@@ -358,12 +279,11 @@ class ChatCenter extends Page
     }
 
     /**
-     * Check if using Echo driver (only when real-time is enabled).
+     * Check if using Echo driver
      */
     public function isEchoDriver(): bool
     {
-        return config('wba.realtime.enabled', true)
-            && config('wba.realtime.driver', 'echo') === 'echo';
+        return config('wba.realtime.driver', 'echo') === 'echo';
     }
 
     /**
@@ -379,7 +299,7 @@ class ChatCenter extends Page
      */
     protected function getContactResolver(): ?ContactResolverContract
     {
-        $resolverClass = config('wba.chat.contact_resolver');
+        $resolverClass = config('wba.contact_resolver');
 
         if (! $resolverClass || ! class_exists($resolverClass)) {
             return null;
@@ -394,37 +314,6 @@ class ChatCenter extends Page
         return $resolver;
     }
 
-    /**
-     * Resolve the connection that should send replies for the selected chat.
-     *
-     * Replies must go out through the SAME connection that owns the
-     * conversation. We prefer the connection id captured on the selected chat,
-     * fall back to the conversation row in the database, and finally to the
-     * package default connection (covers legacy rows with a null connection_id).
-     */
-    protected function resolveConnectionForReply(): ?WbaConnection
-    {
-        $connectionId = $this->selectedChat['connectionId'] ?? null;
-
-        if ($connectionId === null && $this->selectedPhone) {
-            $connectionId = WbaConversation::query()
-                ->fromPhone($this->selectedPhone)
-                ->whereNotNull('connection_id')
-                ->orderByDesc('id')
-                ->value('connection_id');
-        }
-
-        if ($connectionId !== null) {
-            $connection = WbaConnection::query()->find($connectionId);
-
-            if ($connection) {
-                return $connection;
-            }
-        }
-
-        return WbaConnection::resolveDefault();
-    }
-
     public function loadChats(bool $showLoading = false): void
     {
         if ($showLoading) {
@@ -437,15 +326,9 @@ class ChatCenter extends Page
                 ->selectRaw('phone, MAX(id) as latest_id')
                 ->groupBy('phone');
 
-            // Scope to the active connection when one is selected
-            if ($this->connectionId !== null) {
-                $latestMessagesQuery->where('connection_id', $this->connectionId);
-            }
-
             // If filtering by unread, only get phones with unread messages
             if ($this->chatFilter === 'unread') {
                 $phonesWithUnread = WbaConversation::unread()
-                    ->when($this->connectionId !== null, fn ($q) => $q->where('connection_id', $this->connectionId))
                     ->distinct('phone')
                     ->pluck('phone');
 
@@ -502,8 +385,6 @@ class ChatCenter extends Page
                     'direction' => $message->direction,
                     'serviceWindowOpen' => $serviceWindow['is_open'],
                     'serviceWindowExpires' => $serviceWindow['time_remaining'],
-                    'connectionId' => $message->connection_id,
-                    'connectionName' => $message->connection_id ? ($this->connectionOptions[$message->connection_id] ?? null) : null,
                 ];
             })->toArray();
         } catch (\Exception $e) {
@@ -533,15 +414,9 @@ class ChatCenter extends Page
                 ->selectRaw('phone, MAX(id) as latest_id')
                 ->groupBy('phone');
 
-            // Scope to the active connection when one is selected
-            if ($this->connectionId !== null) {
-                $latestMessagesQuery->where('connection_id', $this->connectionId);
-            }
-
             // If filtering by unread, only get phones with unread messages
             if ($this->chatFilter === 'unread') {
                 $phonesWithUnread = WbaConversation::unread()
-                    ->when($this->connectionId !== null, fn ($q) => $q->where('connection_id', $this->connectionId))
                     ->distinct('phone')
                     ->pluck('phone');
 
@@ -598,8 +473,6 @@ class ChatCenter extends Page
                     'direction' => $message->direction,
                     'serviceWindowOpen' => $serviceWindow['is_open'],
                     'serviceWindowExpires' => $serviceWindow['time_remaining'],
-                    'connectionId' => $message->connection_id,
-                    'connectionName' => $message->connection_id ? ($this->connectionOptions[$message->connection_id] ?? null) : null,
                 ];
             })->toArray();
 
@@ -909,35 +782,14 @@ class ChatCenter extends Page
         $this->isSendingMessage = true;
 
         try {
-            // Replies go out through the conversation's OWN connection (falls
-            // back to the default connection for legacy/untagged conversations).
-            $connection = $this->resolveConnectionForReply();
+            $apiClient = app(MetaApiClient::class);
+            $response = $apiClient->sendTextMessage($this->selectedPhone, $text);
 
-            $provider = $connection
-                ? app(WbaProviderManager::class)->forConnection($connection)
-                : app(WbaProviderManager::class)->default();
+            if ($response && isset($response['messages'][0]['id'])) {
+                $wabaMessageId = $response['messages'][0]['id'];
 
-            $response = $provider->sendTextMessage($this->selectedPhone, $text);
-
-            $wabaMessageId = $response['messages'][0]['id']
-                ?? $response['message_id']
-                ?? $response['mid']
-                ?? $response['data']['message_id']
-                ?? $response['data']['mid']
-                ?? $response['data']['id']
-                ?? null;
-
-            if ($response && $wabaMessageId) {
-
-                // Store outgoing message, tagged with the connection it went out through
-                $conversation = WbaConversation::createOutgoing(
-                    $this->selectedPhone,
-                    $text,
-                    $wabaMessageId,
-                    'text',
-                    null,
-                    $connection?->id,
-                );
+                // Store outgoing message
+                $conversation = WbaConversation::createOutgoing($this->selectedPhone, $text, $wabaMessageId);
 
                 // Broadcast the message for other listeners
                 ConversationMessageSent::dispatch($conversation);

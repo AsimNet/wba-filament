@@ -2,10 +2,7 @@
 
 namespace Asimnet\WbaFilament\Models;
 
-use Carbon\Carbon;
-use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class WbaConversation extends Model
 {
@@ -19,26 +16,7 @@ class WbaConversation extends Model
             'metadata' => 'array',
             'message_timestamp' => 'datetime',
             'read_at' => 'datetime',
-            'connection_id' => 'integer',
         ];
-    }
-
-    /**
-     * The connection this conversation belongs to.
-     *
-     * Nullable: legacy rows fall back to the default connection at send time.
-     */
-    public function connection(): BelongsTo
-    {
-        return $this->belongsTo(WbaConnection::resolveModelClass(), 'connection_id');
-    }
-
-    /**
-     * Scope conversations to a specific connection.
-     */
-    public function scopeForConnection($query, int $connectionId)
-    {
-        return $query->where('connection_id', $connectionId);
     }
 
     /**
@@ -142,14 +120,14 @@ class WbaConversation extends Model
         $windowDuration = 24; // hours
 
         foreach ($serviceWindowData as $data) {
-            $lastIncomingAt = Carbon::parse($data->last_incoming_at);
+            $lastIncomingAt = \Carbon\Carbon::parse($data->last_incoming_at);
             $isOpen = $lastIncomingAt->isAfter($now->copy()->subHours($windowDuration));
             $timeRemaining = null;
 
             if ($isOpen) {
                 $expiresAt = $lastIncomingAt->addHours($windowDuration);
                 $timeRemaining = $expiresAt->diffForHumans($now, [
-                    'syntax' => CarbonInterface::DIFF_RELATIVE_TO_NOW,
+                    'syntax' => \Carbon\CarbonInterface::DIFF_RELATIVE_TO_NOW,
                     'parts' => 2,
                 ]);
             }
@@ -219,23 +197,21 @@ class WbaConversation extends Model
     /**
      * Get the message timestamp (original or created_at)
      */
-    public function getTimestampAttribute(): Carbon
+    public function getTimestampAttribute(): \Carbon\Carbon
     {
         return $this->message_timestamp ?? $this->created_at;
     }
 
     /**
-     * Create an incoming message record from webhook data.
-     *
-     * @param  int|null  $connectionId  Connection that received the webhook (tags inbound rows so the reply goes back out the same connection).
+     * Create an incoming message record from webhook data
      */
-    public static function createFromWebhook(array $message, array $contacts = [], ?int $connectionId = null): self
+    public static function createFromWebhook(array $message, array $contacts = []): self
     {
         $phone = $message['from'] ?? null;
         $type = $message['type'] ?? 'text';
         $wabaMessageId = $message['id'] ?? null;
         $timestamp = isset($message['timestamp'])
-            ? Carbon::createFromTimestamp((int) $message['timestamp'])
+            ? \Carbon\Carbon::createFromTimestamp((int) $message['timestamp'])
             : now();
 
         // Extract contact name from contacts array
@@ -253,7 +229,6 @@ class WbaConversation extends Model
 
         return self::create([
             'waba_message_id' => $wabaMessageId,
-            'connection_id' => $connectionId,
             'phone' => $phone,
             'contact_name' => $contactName,
             'direction' => 'incoming',
@@ -403,21 +378,17 @@ class WbaConversation extends Model
     }
 
     /**
-     * Create an outgoing message record.
-     *
-     * @param  int|null  $connectionId  Connection the reply was sent through (kept in sync with the conversation it replies to).
+     * Create an outgoing message record
      */
     public static function createOutgoing(
         string $phone,
         string $body,
         ?string $wabaMessageId = null,
         string $type = 'text',
-        ?array $metadata = null,
-        ?int $connectionId = null
+        ?array $metadata = null
     ): self {
         return self::create([
             'waba_message_id' => $wabaMessageId,
-            'connection_id' => $connectionId,
             'phone' => $phone,
             'direction' => 'outgoing',
             'type' => $type,
@@ -511,7 +482,7 @@ class WbaConversation extends Model
             'is_open' => $isOpen,
             'last_incoming_at' => $lastIncoming->created_at,
             'expires_at' => $isOpen ? $expiresAt : null,
-            'time_remaining' => $isOpen ? now()->diffForHumans($expiresAt, ['syntax' => CarbonInterface::DIFF_ABSOLUTE]) : null,
+            'time_remaining' => $isOpen ? now()->diffForHumans($expiresAt, ['syntax' => \Carbon\CarbonInterface::DIFF_ABSOLUTE]) : null,
         ];
     }
 }

@@ -2,13 +2,9 @@
 
 namespace Asimnet\WbaFilament\Jobs;
 
-use Asimnet\WbaFilament\Concerns\MapsWbaParameterAttributes;
 use Asimnet\WbaFilament\Contracts\HasWbaMessages;
 use Asimnet\WbaFilament\Facades\Wba;
-use Asimnet\WbaFilament\Models\WbaCampaign;
-use Asimnet\WbaFilament\Models\WbaConnection;
 use Asimnet\WbaFilament\Models\WbaTemplate;
-use Asimnet\WbaFilament\Notifications\BulkWbaMessagesCompletedNotification;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +12,8 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use ReflectionClass;
+use ReflectionMethod;
 
 /**
  * Job for sending bulk WhatsApp messages in the background.
@@ -26,7 +24,7 @@ use Illuminate\Support\Facades\Log;
  */
 class SendBulkWbaMessagesJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, MapsWbaParameterAttributes, Queueable, SerializesModels;
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     /**
      * The number of times the job may be attempted.
@@ -66,8 +64,6 @@ class SendBulkWbaMessagesJob implements ShouldQueue
         protected ?string $ownerModelClass = null,
         protected int|string|null $ownerModelId = null,
         protected ?int $userId = null,
-        protected ?int $connectionId = null,
-        protected ?int $campaignId = null,
     ) {
         $this->onQueue('wba-bulk');
     }
@@ -91,13 +87,6 @@ class SendBulkWbaMessagesJob implements ShouldQueue
         if ($this->ownerModelClass && $this->ownerModelId) {
             $ownerRecord = $this->ownerModelClass::find($this->ownerModelId);
         }
-
-        $connection = $this->connectionId
-            ? WbaConnection::query()->whereKey($this->connectionId)->first()
-            : null;
-        $campaign = $this->campaignId
-            ? WbaCampaign::query()->whereKey($this->campaignId)->first()
-            : null;
 
         $sentCount = 0;
         $failedCount = 0;
@@ -137,27 +126,14 @@ class SendBulkWbaMessagesJob implements ShouldQueue
                     // Build metadata from header media
                     $metadata = $this->buildHeaderMetadata($this->headerMedia, $template);
 
-                    if ($connection) {
-                        Wba::dispatchToConnection(
-                            connection: $connection,
-                            phone: $phone,
-                            templateId: $this->templateId,
-                            parameters: $parameters,
-                            scheduledAt: $scheduledAt,
-                            messageable: $record,
-                            campaign: $campaign,
-                            metadata: $metadata,
-                        );
-                    } else {
-                        Wba::send(
-                            phone: $phone,
-                            templateId: $this->templateId,
-                            parameters: $parameters,
-                            scheduledAt: $scheduledAt,
-                            messageable: $record,
-                            metadata: $metadata,
-                        );
-                    }
+                    Wba::send(
+                        phone: $phone,
+                        templateId: $this->templateId,
+                        parameters: $parameters,
+                        scheduledAt: $scheduledAt,
+                        messageable: $record,
+                        metadata: $metadata,
+                    );
 
                     $sentCount++;
                 } catch (\Exception $e) {
@@ -172,8 +148,6 @@ class SendBulkWbaMessagesJob implements ShouldQueue
             // Clear memory after each chunk
             unset($records);
         }
-
-        $campaign?->recomputeStatusCounts();
 
         Log::info('SendBulkWbaMessagesJob: Completed', [
             'template_id' => $this->templateId,
@@ -228,9 +202,16 @@ class SendBulkWbaMessagesJob implements ShouldQueue
 
         // Check if it's a WBA parameter
         if ($model instanceof HasWbaMessages) {
-            $value = $this->resolveWbaParameterValue($model, $actualKey);
-            if ($value !== null) {
-                return $value;
+            $reflection = new ReflectionClass($model);
+
+            foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+                $attributes = $method->getAttributes(\Asimnet\WbaFilament\Attributes\WbaParameter::class);
+                if (! empty($attributes)) {
+                    $wbaParam = $attributes[0]->newInstance();
+                    if ($wbaParam->getKey() === $actualKey) {
+                        return (string) $method->invoke($model);
+                    }
+                }
             }
         }
 
@@ -288,7 +269,7 @@ class SendBulkWbaMessagesJob implements ShouldQueue
         }
 
         $user->notify(
-            new BulkWbaMessagesCompletedNotification(
+            new \Asimnet\WbaFilament\Notifications\BulkWbaMessagesCompletedNotification(
                 sentCount: $sentCount,
                 failedCount: $failedCount,
                 totalCount: count($this->recordIds),

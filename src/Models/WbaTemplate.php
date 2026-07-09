@@ -2,7 +2,6 @@
 
 namespace Asimnet\WbaFilament\Models;
 
-use Asimnet\WbaFilament\Enums\HeaderFormat;
 use Asimnet\WbaFilament\Enums\ParameterFormat;
 use Asimnet\WbaFilament\Enums\TemplateCategory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,7 +19,6 @@ class WbaTemplate extends Model
             'components' => 'array',
             'parameters' => 'array',
             'example_data' => 'array',
-            'variable_map' => 'array',
             'category' => TemplateCategory::class,
             'parameter_format' => ParameterFormat::class,
             'is_active' => 'boolean',
@@ -175,11 +173,11 @@ class WbaTemplate extends Model
     /**
      * Get the HeaderFormat enum for this template.
      */
-    public function getHeaderFormatEnum(): ?HeaderFormat
+    public function getHeaderFormatEnum(): ?\Asimnet\WbaFilament\Enums\HeaderFormat
     {
         $format = $this->getHeaderFormat();
 
-        return $format ? HeaderFormat::fromValue($format) : null;
+        return $format ? \Asimnet\WbaFilament\Enums\HeaderFormat::fromValue($format) : null;
     }
 
     /**

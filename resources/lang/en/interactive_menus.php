@@ -59,19 +59,6 @@ return [
 
     'actions' => [
         'add_item' => 'Add Item',
-        'export' => 'Export',
-        'import' => 'Import',
-    ],
-
-    'import' => [
-        'file' => 'Import File',
-        'mode' => 'Import Mode',
-        'skip_duplicates' => 'Skip Duplicates',
-        'overwrite_duplicates' => 'Overwrite Duplicates',
-        'success' => 'Imported :count menus successfully',
-        'skipped' => '(:count duplicate menus skipped)',
-        'invalid_json' => 'Invalid JSON file',
-        'invalid_structure' => 'Invalid file structure',
     ],
 
     'default_button_text' => 'Choose from menu',

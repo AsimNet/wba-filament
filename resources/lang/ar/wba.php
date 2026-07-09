@@ -89,7 +89,7 @@ return [
         'message_queued' => 'تم وضع الرسالة في قائمة الانتظار',
         'message_cancelled' => 'تم إلغاء الرسالة',
         'message_retry_queued' => 'تم إعادة الرسالة إلى قائمة الانتظار',
-        'templates_synced' => 'تم مزامنة :count قالب من المزود',
+        'templates_synced' => 'تم مزامنة :count قالب من Meta',
         'sync_failed' => 'فشل في مزامنة القوالب',
         'cancel_failed' => 'فشل في إلغاء الرسالة - قد تكون قد أُرسلت بالفعل',
         'template_created' => 'تم إنشاء القالب بنجاح',

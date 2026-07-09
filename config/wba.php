@@ -1,13 +1,5 @@
 <?php
 
-use App\Settings\ServicesSettings;
-use Asimnet\WbaFilament\Licensing\AllowAllLicenseGate;
-use Asimnet\WbaFilament\Models\WbaConnection;
-use Asimnet\WbaFilament\Resolvers\DefaultConnectionResolver;
-use Asimnet\WbaFilament\Resolvers\DefaultContactResolver;
-use Asimnet\WbaFilament\Services\FaalApiClient;
-use Asimnet\WbaFilament\Services\MetaApiClient;
-
 return [
     /*
     |--------------------------------------------------------------------------
@@ -23,109 +15,6 @@ return [
     'business_account_id' => env('WBA_BUSINESS_ACCOUNT_ID'),
     'phone_number_id' => env('WBA_PHONE_NUMBER_ID'),
     'access_token' => env('WBA_ACCESS_TOKEN'),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Provider Selection
-    |--------------------------------------------------------------------------
-    |
-    | The package can send through the official Meta API or a compatible
-    | provider adapter. Add future providers under `providers` by pointing to
-    | a client implementing Contracts\WbaProviderClient.
-    |
-    */
-    'provider' => env('WBA_PROVIDER', 'auto'),
-
-    'providers' => [
-        'meta' => [
-            'client' => MetaApiClient::class,
-            'label' => 'Official WhatsApp Cloud API',
-        ],
-        'faal' => [
-            'client' => FaalApiClient::class,
-            'label' => 'Faal',
-        ],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Model Overrides
-    |--------------------------------------------------------------------------
-    |
-    | Override the package's Eloquent models with your own subclasses. The
-    | replacement class must extend the corresponding package model.
-    |
-    */
-    'models' => [
-        'connection' => WbaConnection::class,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Messageable (recipient) display & search
-    |--------------------------------------------------------------------------
-    |
-    | The message log shows the polymorphic "messageable" a message was linked
-    | to. The package stays model-agnostic here:
-    |   - name_attribute: the related-model attribute to display/search
-    |     (defaults to `name`, present on most notifiable models).
-    |   - search: an optional callable `fn ($query, string $search) => $query`
-    |     for model-aware recipient search. When null the package applies a
-    |     generic morph search over `name_attribute`.
-    |
-    | Example (host AppServiceProvider::boot):
-    |   config(['wba.messageable.name_attribute' => 'full_name']);
-    |   config(['wba.messageable.search' => fn ($q, $s) => $q->whereHasMorph(
-    |       'messageable', [\App\Models\User::class],
-    |       fn ($u) => full_name_filter($u, $s)->orWhere('family_user_id', $s),
-    |   )]);
-    |
-    */
-    'messageable' => [
-        'name_attribute' => 'name',
-        'search' => null,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Contracts (host integration)
-    |--------------------------------------------------------------------------
-    |
-    | Implementations bound for the package's host-integration contracts. The
-    | defaults below are permissive and turnkey:
-    |   - connection_resolver: honours a connection named on the message,
-    |     otherwise the default active connection (WbaConnection::resolveDefault()).
-    |   - contact_resolver: $notifiable->routeNotificationFor('wba'), then ->phone.
-    |
-    | Bind your own class (implementing the matching Contracts\* interface) to
-    | customise routing — e.g. HSB bridges a central-login SystemSender to a
-    | package connection.
-    |
-    | CAVEAT: config is shallow-merged when published. If you publish the config
-    | file and only want to override one key here, you must keep BOTH keys
-    | present (the whole `contracts` array is replaced, not deep-merged), or the
-    | omitted key resolves to null and the binding falls back to its default.
-    |
-    */
-    'contracts' => [
-        'connection_resolver' => DefaultConnectionResolver::class, // implements Contracts\ConnectionResolver
-        'contact_resolver' => DefaultContactResolver::class, // implements Contracts\ContactResolver
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Faal WhatsApp Provider Configuration
-    |--------------------------------------------------------------------------
-    |
-    | Optional Faal WhatsApp credentials. Faal is WBA-compatible at the package
-    | service layer, but uses Faal's own subscriber/template endpoints.
-    |
-    */
-    'faal' => [
-        'api_url' => env('WBA_FAAL_API_URL', 'https://chat.faal-wa.sa/api'),
-        'bearer_token' => env('WBA_FAAL_BEARER_TOKEN'),
-        'template_namespace' => env('WBA_FAAL_TEMPLATE_NAMESPACE'),
-    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -227,7 +116,7 @@ return [
     'tenant' => [
         'enabled' => env('WBA_TENANT_ENABLED', true),
         'credentials_resolver' => null, // Class that implements CredentialsResolverContract
-        'settings_class' => ServicesSettings::class,
+        'settings_class' => \App\Settings\ServicesSettings::class,
     ],
 
     /*
@@ -299,23 +188,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Chat Center Contact Resolver
+    | Contact Resolver
     |--------------------------------------------------------------------------
     |
-    | Resolves the display name and avatar shown for a phone number in the Chat
-    | Center conversation list. The resolver class must implement
-    | Contracts\ContactResolverContract (phone -> contact info).
-    |
-    | NOTE: This is distinct from `wba.contracts.contact_resolver` above, which
-    | resolves a notifiable -> phone for OUTBOUND sends (Contracts\ContactResolver).
+    | Configure a contact resolver to display user names and avatars in the
+    | Chat Center. The resolver class must implement ContactResolverContract.
     |
     | Example:
     |   'contact_resolver' => \App\Services\UserContactResolver::class,
     |
     */
-    'chat' => [
-        'contact_resolver' => null,
-    ],
+    'contact_resolver' => null,
 
     /*
     |--------------------------------------------------------------------------
@@ -331,9 +214,6 @@ return [
     |
     */
     'authorization' => [
-        // Who can manage WhatsApp connections
-        'manage_connections' => null, // fn ($user) => $user->can('wba.manage_connections')
-
         // Who can access the Chat Center page
         'access_chat_center' => null, // fn ($user) => $user->hasRole('admin')
 
@@ -391,24 +271,5 @@ return [
         // Set these in AppServiceProvider to customize authorization
         'authorize_chat_center' => null, // fn ($user) => $user->can('access-chat-center')
         'authorize_conversation' => null, // fn ($user, $phone) => $user->can('view-conversation', $phone)
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | License Gate (paid plugin)
-    |--------------------------------------------------------------------------
-    |
-    | The package consults a single LicenseGate to decide whether its Filament
-    | surfaces are accessible. The default gate ALWAYS allows, so install,
-    | tests and demos are never blocked.
-    |
-    | Bind your own class implementing Contracts\LicenseGate to enforce a real
-    | license (Paddle/Cashier or a private Composer registry token). Real
-    | fulfillment is a separate effort — only the seam + permissive default
-    | ship today.
-    |
-    */
-    'license' => [
-        'gate' => AllowAllLicenseGate::class, // implements Contracts\LicenseGate
     ],
 ];

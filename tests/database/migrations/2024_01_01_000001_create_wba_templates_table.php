@@ -19,8 +19,6 @@ return new class extends Migration
             $table->json('components')->nullable();
             $table->json('parameters')->nullable();
             $table->json('example_data')->nullable();
-            $table->json('variable_map')->nullable();
-            $table->string('content_hash')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamp('synced_at')->nullable();
             $table->timestamps();
@@ -28,7 +26,6 @@ return new class extends Migration
             $table->unique(['meta_template_name', 'language']);
             $table->index(['status', 'is_active']);
             $table->index('category');
-            $table->index('content_hash');
         });
     }
 

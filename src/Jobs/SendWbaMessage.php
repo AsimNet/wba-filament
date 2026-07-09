@@ -2,15 +2,13 @@
 
 namespace Asimnet\WbaFilament\Jobs;
 
-use Asimnet\WbaFilament\Contracts\WbaProviderClient;
 use Asimnet\WbaFilament\Enums\MessageStatus;
 use Asimnet\WbaFilament\Enums\TemplateCategory;
 use Asimnet\WbaFilament\Events\MessageFailed;
 use Asimnet\WbaFilament\Events\MessageSent;
-use Asimnet\WbaFilament\Models\WbaConnection;
 use Asimnet\WbaFilament\Models\WbaMessage;
 use Asimnet\WbaFilament\Models\WbaTemplate;
-use Asimnet\WbaFilament\Services\WbaProviderManager;
+use Asimnet\WbaFilament\Services\MetaApiClient;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -56,7 +54,7 @@ class SendWbaMessage implements ShouldQueue
         ];
     }
 
-    public function handle(WbaProviderManager $providerManager): void
+    public function handle(MetaApiClient $client): void
     {
         // Refresh the message to get latest status
         $this->message->refresh();
@@ -85,12 +83,10 @@ class SendWbaMessage implements ShouldQueue
         $template = $this->message->template;
 
         if (! $template || ! $template->isUsable()) {
-            $this->markAsFailed(__('wba-filament::validation.template.not_approved'), 'TEMPLATE_NOT_APPROVED');
+            $this->markAsFailed(__('wba-filament::validation.template.not_approved'));
 
             return;
         }
-
-        $provider = $this->resolveProvider($providerManager);
 
         try {
             // Build header media from metadata
@@ -104,11 +100,10 @@ class SendWbaMessage implements ShouldQueue
                 'template' => $template->meta_template_name,
                 'header_media' => $headerMedia,
                 'has_media_header' => $template->hasMediaHeader(),
-                'provider' => $provider->getName(),
             ]);
 
-            $response = $this->shouldUseMmLite($template, $provider)
-                ? $provider->sendMarketingMessage(
+            $response = $this->shouldUseMmLite($template, $client)
+                ? $client->sendMarketingMessage(
                     $this->message->recipient_phone,
                     $template->meta_template_name,
                     $template->language,
@@ -116,7 +111,7 @@ class SendWbaMessage implements ShouldQueue
                     $headerMedia,
                     $buttonParameters
                 )
-                : $provider->sendTemplateMessage(
+                : $client->sendTemplateMessage(
                     $this->message->recipient_phone,
                     $template->meta_template_name,
                     $template->language,
@@ -125,20 +120,18 @@ class SendWbaMessage implements ShouldQueue
                     $buttonParameters
                 );
 
-            $messageId = $this->resolveProviderMessageId($response);
-
-            if ($response && $messageId) {
-                $this->message->markAsSent($messageId);
+            if ($response && isset($response['messages'][0]['id'])) {
+                $this->message->markAsSent($response['messages'][0]['id']);
 
                 event(new MessageSent($this->message));
 
                 Log::info('WBA: Message sent successfully', [
                     'message_id' => $this->message->id,
-                    'waba_message_id' => $messageId,
+                    'waba_message_id' => $response['messages'][0]['id'],
                     'recipient' => $this->message->recipient_phone,
                 ]);
             } else {
-                $this->markAsFailed(__('wba-filament::validation.api.connection_failed'), 'NO_MESSAGE_ID');
+                $this->markAsFailed(__('wba-filament::validation.api.connection_failed'));
             }
         } catch (\Exception $e) {
             Log::error('WBA: Message send failed', [
@@ -152,42 +145,6 @@ class SendWbaMessage implements ShouldQueue
     }
 
     /**
-     * Resolve the provider client for this message.
-     *
-     * Prefers the message's own connection (so each message sends through the
-     * connection it was created against). Falls back to the configured default
-     * provider when the message has no connection (back-compat).
-     */
-    protected function resolveProvider(WbaProviderManager $providerManager): WbaProviderClient
-    {
-        $connection = $this->message->connection;
-
-        if ($connection instanceof WbaConnection) {
-            return $providerManager->forConnection($connection);
-        }
-
-        return $providerManager->default();
-    }
-
-    /**
-     * Extract a provider message id (WAMID, Faal synthetic id, etc.) from a
-     * provider response. Synthesizes a `faal-*` id for providers that report
-     * success without returning an id.
-     */
-    protected function resolveProviderMessageId(?array $response): ?string
-    {
-        if (! is_array($response)) {
-            return null;
-        }
-
-        return $response['messages'][0]['id']
-            ?? $response['message_id']
-            ?? $response['mid']
-            ?? $response['id']
-            ?? (($response['success'] ?? false) ? 'faal-'.(string) str()->uuid() : null);
-    }
-
-    /**
      * Handle job failure.
      */
     public function failed(\Throwable $exception): void
@@ -196,14 +153,9 @@ class SendWbaMessage implements ShouldQueue
     }
 
     /**
-     * Determine whether the message should be sent via the MM Lite API.
-     *
-     * MM Lite is routed ONLY when the resolved provider advertises the
-     * `marketing_mm_lite` capability (Faal = false → standard endpoint), the
-     * template is a marketing template, the feature is enabled in config, and
-     * the provider confirms MM Lite is enabled on the account at runtime.
+     * Determine whether the message should be sent via MM Lite API.
      */
-    protected function shouldUseMmLite(WbaTemplate $template, WbaProviderClient $provider): bool
+    protected function shouldUseMmLite(WbaTemplate $template, MetaApiClient $client): bool
     {
         if ($template->category !== TemplateCategory::Marketing) {
             return false;
@@ -213,30 +165,21 @@ class SendWbaMessage implements ShouldQueue
             return false;
         }
 
-        if (! ($provider->capabilities()['marketing_mm_lite'] ?? false)) {
-            return false;
-        }
-
-        if (! method_exists($provider, 'isMarketingMessagesLiteEnabled')) {
-            return false;
-        }
-
-        return $provider->isMarketingMessagesLiteEnabled();
+        return $client->isMarketingMessagesLiteEnabled();
     }
 
     /**
      * Mark the message as failed.
      */
-    protected function markAsFailed(string $reason, ?string $code = null): void
+    protected function markAsFailed(string $reason): void
     {
-        $this->message->markAsFailed($reason, $code);
+        $this->message->markAsFailed($reason);
 
         event(new MessageFailed($this->message, $reason));
 
         Log::error('WBA: Message marked as failed', [
             'message_id' => $this->message->id,
             'reason' => $reason,
-            'failure_code' => $code,
         ]);
     }
 
@@ -247,8 +190,8 @@ class SendWbaMessage implements ShouldQueue
     {
         return [
             'wba',
-            'wba-message:'.$this->message->id,
-            'recipient:'.$this->message->recipient_phone,
+            'wba-message:' . $this->message->id,
+            'recipient:' . $this->message->recipient_phone,
         ];
     }
 

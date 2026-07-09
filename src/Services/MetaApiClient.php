@@ -3,105 +3,55 @@
 namespace Asimnet\WbaFilament\Services;
 
 use Asimnet\WbaFilament\Concerns\HasTenantSupport;
-use Asimnet\WbaFilament\Concerns\NormalizesWebhookEvents;
-use Asimnet\WbaFilament\Contracts\WbaProviderClient;
-use Asimnet\WbaFilament\Models\WbaConnection;
 use Asimnet\WbaFilament\Models\WbaInteractiveMenu;
 use Exception;
 use Illuminate\Http\Client\Pool;
-use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
-class MetaApiClient implements WbaProviderClient
+class MetaApiClient
 {
     use HasTenantSupport;
-    use NormalizesWebhookEvents;
 
-    protected ?string $apiUrl = null;
+    protected ?string $apiUrl;
 
-    protected ?string $appId = null;
+    protected ?string $appId;
 
-    protected ?string $businessAccountId = null;
+    protected ?string $businessAccountId;
 
-    protected ?string $phoneNumberId = null;
+    protected ?string $phoneNumberId;
 
-    protected ?string $accessToken = null;
+    protected ?string $accessToken;
 
-    protected bool $isConfigured = false;
+    protected bool $isConfigured;
 
-    protected bool $credentialsLoaded = false;
-
-    protected ?WbaConnection $connection = null;
-
-    /**
-     * Bind this client to a specific connection, sourcing credentials from it.
-     *
-     * Falls back to any value not present on the connection so config/tenant
-     * defaults still apply (back-compat).
-     *
-     * Credential resolution is deferred (see {@see self::ensureCredentialsLoaded()}):
-     * binding a connection only marks the cached credentials stale. The webhook
-     * path (verify + parse) never reads a credential property, so a status-only
-     * webhook never triggers the connection's `encrypted:array` credential
-     * decrypt — only an actual API call (send/list/test) does.
-     */
-    public function forConnection(WbaConnection $connection): static
+    public function __construct()
     {
-        $this->connection = $connection;
-        $this->credentialsLoaded = false;
-
-        return $this;
+        $this->loadCredentials();
     }
 
     /**
-     * Resolve credentials lazily, decrypting the bound connection's credentials
-     * only on first real use rather than eagerly on construction/binding.
-     */
-    protected function ensureCredentialsLoaded(): void
-    {
-        if (! $this->credentialsLoaded) {
-            $this->loadCredentials();
-        }
-    }
-
-    /**
-     * Load credentials from the bound connection, tenant settings, or config.
-     *
-     * When a connection is bound it is the authoritative source: tenant/host
-     * settings are skipped so a connection-driven client never reaches into
-     * host state. Config still supplies values the connection omits (e.g.
-     * api_url, app_id) so the connection stays minimal and turnkey.
+     * Load credentials from tenant settings or config
      */
     protected function loadCredentials(): void
     {
-        $connectionCredentials = $this->getConnectionCredentials();
-        $tenantCredentials = $this->connection instanceof WbaConnection
-            ? []
-            : $this->getTenantCredentials();
+        $tenantCredentials = $this->getTenantCredentials();
 
-        $this->apiUrl = $connectionCredentials['api_url']
-            ?? $tenantCredentials['api_url']
+        $this->apiUrl = $tenantCredentials['api_url']
             ?? config('wba.api_url', 'https://graph.facebook.com/v24.0');
-        $this->appId = $connectionCredentials['app_id']
-            ?? $tenantCredentials['app_id']
+        $this->appId = $tenantCredentials['app_id']
             ?? config('wba.app_id');
-        $this->businessAccountId = $connectionCredentials['business_account_id']
-            ?? $tenantCredentials['business_account_id']
+        $this->businessAccountId = $tenantCredentials['business_account_id']
             ?? config('wba.business_account_id');
-        $this->phoneNumberId = $connectionCredentials['phone_number_id']
-            ?? $tenantCredentials['phone_number_id']
+        $this->phoneNumberId = $tenantCredentials['phone_number_id']
             ?? config('wba.phone_number_id');
-        $this->accessToken = $connectionCredentials['access_token']
-            ?? $tenantCredentials['access_token']
+        $this->accessToken = $tenantCredentials['access_token']
             ?? config('wba.access_token');
 
         $this->isConfigured = ! empty($this->businessAccountId)
             && ! empty($this->phoneNumberId)
             && ! empty($this->accessToken);
-
-        $this->credentialsLoaded = true;
 
         if (! $this->isConfigured && config('wba.logging.enabled', true)) {
             Log::warning('WBA: API credentials not configured', [
@@ -114,263 +64,11 @@ class MetaApiClient implements WbaProviderClient
     }
 
     /**
-     * Resolve Meta credentials from the bound connection, when present.
-     *
-     * @return array<string, mixed>
-     */
-    protected function getConnectionCredentials(): array
-    {
-        if (! $this->connection instanceof WbaConnection) {
-            return [];
-        }
-
-        $credentials = $this->connection->credentials ?? [];
-
-        return is_array($credentials) ? array_filter($credentials, fn ($value) => $value !== null && $value !== '') : [];
-    }
-
-    /**
-     * Provider key for the official Meta WhatsApp Cloud API.
-     */
-    public function getName(): string
-    {
-        return 'meta';
-    }
-
-    /**
-     * Check if the service is properly configured.
-     *
-     * Triggers lazy credential resolution (and thus the connection credential
-     * decrypt) so every credential-gated call path that opens with this guard
-     * loads on demand.
+     * Check if the service is properly configured
      */
     public function isConfigured(): bool
     {
-        $this->ensureCredentialsLoaded();
-
         return $this->isConfigured;
-    }
-
-    /**
-     * Feature support for the official Meta WhatsApp Cloud API.
-     *
-     * @return array{
-     *     text: bool,
-     *     template: bool,
-     *     media_header: bool,
-     *     buttons: bool,
-     *     template_sync: bool,
-     *     marketing_mm_lite: bool,
-     *     subscriber_lookup: bool,
-     * }
-     */
-    public function capabilities(): array
-    {
-        return [
-            'text' => true,
-            'template' => true,
-            'media_header' => true,
-            'buttons' => true,
-            'template_sync' => true,
-            'marketing_mm_lite' => true,
-            'subscriber_lookup' => false,
-        ];
-    }
-
-    /**
-     * Verify a Meta webhook request via the App Secret signature.
-     *
-     * Meta signs the raw request body with HMAC-SHA256 keyed by the app secret
-     * and sends it in `X-Hub-Signature-256` as `sha256=<hex>`. The secret is
-     * sourced from the bound connection's `webhook_secret`, falling back to
-     * config for back-compat. When no secret is configured the request is
-     * accepted (development convenience) — production connections must set one.
-     */
-    public function verifyWebhook(Request $request): bool
-    {
-        $secret = $this->webhookSecret();
-
-        if (empty($secret)) {
-            return true;
-        }
-
-        $signature = $request->header('X-Hub-Signature-256');
-
-        if (empty($signature)) {
-            return false;
-        }
-
-        $expected = 'sha256='.hash_hmac('sha256', $request->getContent(), $secret);
-
-        return hash_equals($expected, $signature);
-    }
-
-    /**
-     * Parse a Meta webhook request into canonical, provider-agnostic events.
-     *
-     * Walks `entry[].changes[]` where `field === 'messages'`, mapping:
-     * - `value.statuses[]` → status events (sent/delivered/read/failed, with the
-     *   first `errors[]` entry surfaced as `code`/`reason` — the delivery-failure
-     *   visibility this phase exists for);
-     * - `value.messages[]` of type `reaction` → reaction events;
-     * - all other `value.messages[]` → inbound events.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public function parseWebhook(Request $request): array
-    {
-        $events = [];
-        $payload = $request->all();
-
-        foreach ($payload['entry'] ?? [] as $entry) {
-            foreach ($entry['changes'] ?? [] as $change) {
-                if (($change['field'] ?? '') !== 'messages') {
-                    continue;
-                }
-
-                $value = $change['value'] ?? [];
-                $contacts = $value['contacts'] ?? [];
-
-                foreach ($value['statuses'] ?? [] as $status) {
-                    if ($event = $this->parseStatusEvent($status)) {
-                        $events[] = $event;
-                    }
-                }
-
-                foreach ($value['messages'] ?? [] as $message) {
-                    $events[] = ($message['type'] ?? '') === 'reaction'
-                        ? $this->parseReactionEvent($message, $contacts)
-                        : $this->parseInboundEvent($message, $contacts);
-                }
-            }
-        }
-
-        return $events;
-    }
-
-    /**
-     * Normalize a single Meta status object into a canonical status event.
-     *
-     * @param  array<string, mixed>  $status
-     * @return array<string, mixed>|null
-     */
-    protected function parseStatusEvent(array $status): ?array
-    {
-        $wamid = $status['id'] ?? null;
-        $statusValue = $status['status'] ?? null;
-
-        if (! $wamid || ! $statusValue) {
-            return null;
-        }
-
-        [$code, $reason] = $this->extractStatusError($status['errors'] ?? []);
-
-        return $this->makeEvent('status', [
-            'wamid' => $wamid,
-            'status' => $statusValue,
-            'code' => $code,
-            'reason' => $reason,
-            'phone' => $status['recipient_id'] ?? null,
-        ], $status);
-    }
-
-    /**
-     * Normalize a single inbound Meta message into a canonical inbound event.
-     *
-     * @param  array<string, mixed>  $message
-     * @param  array<int, array<string, mixed>>  $contacts
-     * @return array<string, mixed>
-     */
-    protected function parseInboundEvent(array $message, array $contacts): array
-    {
-        return $this->makeEvent('inbound', [
-            'wamid' => $message['id'] ?? null,
-            'phone' => $message['from'] ?? null,
-            'contact_name' => $this->contactName($contacts, $message['from'] ?? null),
-            'message_type' => $message['type'] ?? 'text',
-        ], $message);
-    }
-
-    /**
-     * Normalize a Meta reaction message into a canonical reaction event.
-     *
-     * @param  array<string, mixed>  $message
-     * @param  array<int, array<string, mixed>>  $contacts
-     * @return array<string, mixed>
-     */
-    protected function parseReactionEvent(array $message, array $contacts): array
-    {
-        $reaction = $message['reaction'] ?? [];
-
-        return $this->makeEvent('reaction', [
-            'wamid' => $reaction['message_id'] ?? null,
-            'phone' => $message['from'] ?? null,
-            'contact_name' => $this->contactName($contacts, $message['from'] ?? null),
-            'emoji' => $reaction['emoji'] ?? null,
-        ], $message);
-    }
-
-    /**
-     * Extract the Meta failure code + human-readable reason from an errors array.
-     *
-     * Maps the FIRST error's `code` → canonical `code` and its
-     * `title`/`message`/`error_data.details` → canonical `reason`. Example:
-     * error `131049` "This message was not delivered to maintain healthy
-     * ecosystem engagement." → code `'131049'`, reason that title text.
-     *
-     * @param  array<int, array<string, mixed>>  $errors
-     * @return array{0: ?string, 1: ?string}
-     */
-    protected function extractStatusError(array $errors): array
-    {
-        if (empty($errors)) {
-            return [null, null];
-        }
-
-        $first = $errors[0] ?? [];
-        $code = $first['code'] ?? null;
-
-        $reason = $first['title']
-            ?? $first['message']
-            ?? $first['error_data']['details']
-            ?? null;
-
-        return [
-            $code !== null ? (string) $code : null,
-            $reason !== null ? (string) $reason : null,
-        ];
-    }
-
-    /**
-     * Resolve a contact display name for a phone from the Meta contacts array.
-     *
-     * @param  array<int, array<string, mixed>>  $contacts
-     */
-    protected function contactName(array $contacts, ?string $phone): ?string
-    {
-        if ($phone === null) {
-            return null;
-        }
-
-        foreach ($contacts as $contact) {
-            if (($contact['wa_id'] ?? null) === $phone) {
-                return $contact['profile']['name'] ?? null;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Resolve the webhook signing secret from the connection, then config.
-     */
-    protected function webhookSecret(): ?string
-    {
-        if ($this->connection instanceof WbaConnection && ! empty($this->connection->webhook_secret)) {
-            return (string) $this->connection->webhook_secret;
-        }
-
-        return config('wba.webhook.secret') ?: null;
     }
 
     /**
@@ -386,11 +84,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public static function hasValidConnection(): bool
     {
-        try {
-            return app(WbaProviderManager::class)->default()->isConfigured();
-        } catch (\Throwable) {
-            return app(static::class)->isConfigured();
-        }
+        return app(static::class)->isConfigured();
     }
 
     /**
@@ -398,7 +92,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function getApprovedTemplates(): array
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             return [];
         }
 
@@ -430,47 +124,6 @@ class MetaApiClient implements WbaProviderClient
     }
 
     /**
-     * Approved Meta templates as Select options keyed `name|language`.
-     *
-     * Labels read `"{name} ({language}) [{category}]"`, matching the dropdown
-     * the host notification-settings page produced before the per-provider
-     * label format moved onto the provider clients.
-     *
-     * @return array<string, string>
-     */
-    public function getTemplateOptions(): array
-    {
-        try {
-            $options = [];
-
-            foreach ($this->getApprovedTemplates() as $template) {
-                $name = $template['name'] ?? null;
-
-                if (! $name) {
-                    continue;
-                }
-
-                $language = $template['language'] ?? $template['lang'] ?? 'ar';
-                $category = $template['category'] ?? '';
-
-                $key = "{$name}|{$language}";
-                $label = "{$name} ({$language}) [{$category}]";
-
-                $options[$key] = $label;
-            }
-
-            return $options;
-        } catch (Exception $e) {
-            Log::error('WBA Meta: failed to get template options', [
-                'error' => $e->getMessage(),
-                'tenant_id' => $this->getTenantId(),
-            ]);
-
-            return [];
-        }
-    }
-
-    /**
      * Send a template message via Meta API
      *
      * @param  string  $phone  The recipient phone number
@@ -489,7 +142,7 @@ class MetaApiClient implements WbaProviderClient
         ?array $headerMedia = null,
         array $buttonParameters = []
     ): ?array {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             throw new Exception(__('wba-filament::validation.api.not_configured'));
         }
 
@@ -579,7 +232,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function getMessageStatus(string $wabaMessageId): ?array
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             return null;
         }
 
@@ -821,7 +474,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function sendTextMessage(string $phone, string $text, ?bool $previewUrl = null): ?array
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             throw new Exception(__('wba-filament::validation.api.not_configured'));
         }
 
@@ -875,7 +528,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function sendImageMessage(string $phone, string $imageUrl, ?string $caption = null): ?array
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             throw new Exception(__('wba-filament::validation.api.not_configured'));
         }
 
@@ -937,7 +590,7 @@ class MetaApiClient implements WbaProviderClient
         ?string $headerText = null,
         ?string $footerText = null
     ): ?array {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             throw new Exception(__('wba-filament::validation.api.not_configured'));
         }
 
@@ -1017,7 +670,7 @@ class MetaApiClient implements WbaProviderClient
         ?string $headerText = null,
         ?string $footerText = null
     ): ?array {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             throw new Exception(__('wba-filament::validation.api.not_configured'));
         }
 
@@ -1113,7 +766,7 @@ class MetaApiClient implements WbaProviderClient
         ?string $headerText = null,
         ?string $footerText = null
     ): ?array {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             throw new Exception(__('wba-filament::validation.api.not_configured'));
         }
 
@@ -1190,7 +843,7 @@ class MetaApiClient implements WbaProviderClient
         array $cards,
         string $headerType = 'image'
     ): ?array {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             throw new Exception(__('wba-filament::validation.api.not_configured'));
         }
 
@@ -1310,7 +963,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function sendReaction(string $phone, string $targetMessageId, string $emoji): ?array
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             throw new Exception(__('wba-filament::validation.api.not_configured'));
         }
 
@@ -1358,7 +1011,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function testConnection(): array
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             return [
                 'success' => false,
                 'message' => __('wba-filament::validation.api.not_configured'),
@@ -1410,7 +1063,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function createTemplate(array $templateData): ?array
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             throw new Exception(__('wba-filament::validation.api.not_configured'));
         }
 
@@ -1453,7 +1106,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function getTemplateQualityScore(string $metaTemplateId): ?array
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             return null;
         }
 
@@ -1494,7 +1147,7 @@ class MetaApiClient implements WbaProviderClient
         string $end,
         string $granularity = 'DAY'
     ): ?array {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             return null;
         }
 
@@ -1538,7 +1191,7 @@ class MetaApiClient implements WbaProviderClient
         string $granularity = 'DAY',
         array $dimensions = ['conversation_category', 'conversation_type']
     ): ?array {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             return null;
         }
 
@@ -1585,7 +1238,7 @@ class MetaApiClient implements WbaProviderClient
         ?array $templateIds = null,
         string $granularity = 'DAILY'
     ): ?array {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             return null;
         }
 
@@ -1671,7 +1324,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function enableTemplateAnalytics(): bool
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             return false;
         }
 
@@ -1714,7 +1367,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function deleteTemplate(string $templateName): bool
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             throw new Exception(__('wba-filament::validation.api.not_configured'));
         }
 
@@ -1786,8 +1439,6 @@ class MetaApiClient implements WbaProviderClient
      */
     public function getAccessToken(): ?string
     {
-        $this->ensureCredentialsLoaded();
-
         return $this->accessToken;
     }
 
@@ -1796,8 +1447,6 @@ class MetaApiClient implements WbaProviderClient
      */
     public function getApiUrl(): ?string
     {
-        $this->ensureCredentialsLoaded();
-
         return $this->apiUrl;
     }
 
@@ -1806,8 +1455,6 @@ class MetaApiClient implements WbaProviderClient
      */
     public function getPhoneNumberId(): ?string
     {
-        $this->ensureCredentialsLoaded();
-
         return $this->phoneNumberId;
     }
 
@@ -1816,8 +1463,6 @@ class MetaApiClient implements WbaProviderClient
      */
     public function getBusinessAccountId(): ?string
     {
-        $this->ensureCredentialsLoaded();
-
         return $this->businessAccountId;
     }
 
@@ -1828,7 +1473,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function getMediaUrl(string $mediaId): ?array
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             return null;
         }
 
@@ -1867,7 +1512,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function downloadMedia(string $mediaId): ?array
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             return null;
         }
 
@@ -1922,7 +1567,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function prefetchMediaThumbnails(array $mediaIds): array
     {
-        if (! $this->isConfigured() || empty($mediaIds)) {
+        if (! $this->isConfigured || empty($mediaIds)) {
             return [];
         }
 
@@ -2091,7 +1736,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function uploadMediaForTemplate(string $filePath, string $mimeType): ?string
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             throw new Exception(__('wba-filament::validation.api.not_configured'));
         }
 
@@ -2266,8 +1911,6 @@ class MetaApiClient implements WbaProviderClient
      */
     public function hasAppIdConfigured(): bool
     {
-        $this->ensureCredentialsLoaded();
-
         return ! empty($this->appId);
     }
 
@@ -2278,7 +1921,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function getMarketingMessagesOnboardingStatus(): array|string|null
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             return null;
         }
 
@@ -2313,7 +1956,7 @@ class MetaApiClient implements WbaProviderClient
      */
     public function getMarketingMessagesLiteApiStatus(): ?array
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             return null;
         }
 
@@ -2395,7 +2038,7 @@ class MetaApiClient implements WbaProviderClient
         ?array $headerMedia = null,
         array $buttonParameters = []
     ): ?array {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured) {
             throw new Exception(__('wba-filament::validation.api.not_configured'));
         }
 
