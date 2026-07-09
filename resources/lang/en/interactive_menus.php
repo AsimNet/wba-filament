@@ -4,12 +4,10 @@ return [
     'navigation_label' => 'Interactive Menus',
     'model_label' => 'Interactive Menu',
     'plural_model_label' => 'Interactive Menus',
-
     'sections' => [
         'basic_info' => 'Basic Information',
         'menu_items' => 'Menu Items',
     ],
-
     'fields' => [
         'name' => 'Menu Name',
         'name_placeholder' => 'e.g., Welcome Menu',
@@ -30,8 +28,6 @@ return [
         'sort_order' => 'Sort Order',
         'items_count' => 'Items Count',
         'created_at' => 'Created At',
-
-        // Menu items
         'item_id' => 'Item ID',
         'item_title' => 'Item Title',
         'item_title_placeholder' => 'The text shown on the button',
@@ -44,22 +40,30 @@ return [
         'action_value_whatsapp_placeholder' => '+966500000000',
         'action_handler' => 'Action Handler',
     ],
-
     'types' => [
         'buttons' => 'Buttons',
         'list' => 'List',
     ],
-
     'action_types' => [
         'text' => 'Text Reply',
         'url' => 'External URL',
         'whatsapp' => 'WhatsApp Number',
         'callback' => 'Callback Handler',
     ],
-
     'actions' => [
         'add_item' => 'Add Item',
+        'export' => 'Export',
+        'import' => 'Import',
     ],
-
+    'import' => [
+        'file' => 'Import file',
+        'mode' => 'Import mode',
+        'skip_duplicates' => 'Skip duplicates',
+        'overwrite_duplicates' => 'Overwrite duplicates',
+        'success' => ':count menus imported successfully',
+        'skipped' => '(:count duplicate menus skipped)',
+        'invalid_json' => 'Invalid JSON file',
+        'invalid_structure' => 'Invalid file structure',
+    ],
     'default_button_text' => 'Choose from menu',
 ];

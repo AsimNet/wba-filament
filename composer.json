@@ -1,6 +1,6 @@
 {
     "name": "asimnet/wba-filament",
-    "description": "WhatsApp Business API Plugin for Filament 4.x with multi-tenant support",
+    "description": "WhatsApp Business API plugin for Filament 5.x — chat center, message templates, interactive menus, and multi-tenant support",
     "keywords": [
         "laravel",
         "filament",
@@ -9,9 +9,14 @@
         "wba",
         "multi-tenant"
     ],
-    "homepage": "https://github.com/asimnet/wba-filament",
-    "license": "MIT",
+    "homepage": "https://schemava.dev/wba",
+    "license": "proprietary",
     "type": "library",
+    "support": {
+        "email": "support@schemava.dev",
+        "docs": "https://schemava.dev/docs/wba",
+        "issues": "https://github.com/AsimNet/wba-filament/issues"
+    },
     "authors": [
         {
             "name": "Asimnet",
@@ -26,8 +31,13 @@
         "spatie/laravel-package-tools": "^1.15"
     },
     "require-dev": {
-        "orchestra/testbench": "^9.0",
-        "phpunit/phpunit": "^10.5"
+        "orchestra/testbench": "^10.0",
+        "phpunit/phpunit": "^11.0"
+    },
+    "suggest": {
+        "stancl/tenancy": "Tenant-aware webhook processing and per-tenant WhatsApp credentials",
+        "laravel/reverb": "WebSocket-based real-time updates in the Chat Center",
+        "laravel/horizon": "Queue monitoring with tagged WBA jobs"
     },
     "autoload": {
         "psr-4": {

@@ -1,33 +1,19 @@
 <?php
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Resource Labels
-    |--------------------------------------------------------------------------
-    */
     'navigation_label' => 'Templates',
     'model_label' => 'Template',
     'plural_model_label' => 'Templates',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Section Headers
-    |--------------------------------------------------------------------------
-    */
     'sections' => [
         'basic_info' => 'Basic Information',
+        'template_content' => 'Template content',
+        'template_content_description' => 'Define the message content including the header, body, footer, and buttons',
         'parameters' => 'Parameters',
+        'parameters_description' => 'Assign a name and label to each variable to make it easier to use when sending messages',
         'example_data' => 'Example Data',
         'meta_info' => 'Meta Information',
         'usage_stats' => 'Usage Statistics',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Field Labels
-    |--------------------------------------------------------------------------
-    */
     'fields' => [
         'name' => 'Template Name',
         'meta_template_name' => 'Meta Template Name',
@@ -37,11 +23,40 @@ return [
         'category' => 'Category',
         'is_active' => 'Active',
         'components' => 'Components',
+        'parameter_format' => 'Parameter format',
+        'parameter_format_positional' => 'Positional ({{1}}, {{2}})',
+        'parameter_format_named' => 'Named ({{name}}, {{order_id}})',
+        'parameter_format_help' => 'Positional format uses {{1}}, {{2}}, etc. Named format uses {{first_name}}, {{order_number}}, etc.',
+        'header_format' => 'Header type',
+        'no_header' => 'No header',
+        'header_text' => 'Text',
+        'header_image' => 'Image',
+        'header_video' => 'Video',
+        'header_document' => 'Document',
+        'header_text_content' => 'Header text',
+        'header_text_help' => 'You can use only one variable in the header (example: {{1}})',
+        'body' => 'Message body',
+        'body_help' => 'Use {{1}}, {{2}}, etc. for variables. Maximum 1024 characters.',
+        'footer' => 'Footer',
+        'footer_help' => 'Static text shown below the message (maximum 60 characters)',
+        'buttons' => 'Buttons',
+        'button_type' => 'Button type',
+        'button_quick_reply' => 'Quick reply',
+        'button_url' => 'URL',
+        'button_phone' => 'Phone number',
+        'button_text' => 'Button text',
+        'button_url_value' => 'URL',
+        'button_phone_value' => 'Phone number',
         'parameters' => 'Parameters',
+        'parameters_auto_info' => 'Variables are detected automatically from the message body. Use {{1}}, {{2}}, etc. in the text above.',
         'parameter_name' => 'Parameter Name',
+        'parameter_name_help' => 'Technical name used to map model fields in the send form',
+        'parameter_label' => 'Label',
+        'parameter_label_help' => 'Friendly name shown in the send form',
+        'parameter_default_label' => 'Parameter :number',
         'placeholder' => 'Placeholder',
+        'placeholder_help' => 'The variable as it appears in the Meta template (example: {{1}})',
         'default_value' => 'Default Value',
-        // Parameter source fields
         'parameter_source' => 'Value Source',
         'parameter_source_dynamic' => 'Dynamic (from record)',
         'parameter_source_fixed' => 'Fixed',
@@ -59,13 +74,9 @@ return [
         'messages_count' => 'Messages Count',
         'created_at' => 'Created At',
         'updated_at' => 'Updated At',
+        'quality_score' => 'Quality score',
+        'quality_updated_at' => 'Last updated: :date',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Actions
-    |--------------------------------------------------------------------------
-    */
     'actions' => [
         'sync' => 'Sync from Meta',
         'sync_description' => 'Fetch approved templates from Meta Business API',
@@ -74,35 +85,22 @@ return [
         'duplicate' => 'Duplicate',
         'activate' => 'Activate',
         'deactivate' => 'Deactivate',
+        'add_parameter' => 'Add parameter',
+        'add_button' => 'Add button',
+        'submit_to_meta' => 'Submit to Meta',
+        'submit_to_meta_description' => 'This template will be submitted to Meta for review and approval. Review can take from a few minutes up to 24 hours.',
+        'refresh_quality' => 'Refresh quality score',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Filters
-    |--------------------------------------------------------------------------
-    */
     'filters' => [
         'status' => 'Status',
         'category' => 'Category',
         'language' => 'Language',
         'is_active' => 'Active',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Table Headers
-    |--------------------------------------------------------------------------
-    */
     'table' => [
         'empty' => 'No templates found',
         'empty_description' => 'Sync templates from Meta or create a new template',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Preview
-    |--------------------------------------------------------------------------
-    */
     'preview' => [
         'title' => 'Template Preview',
         'body' => 'Message Body',
@@ -111,12 +109,6 @@ return [
         'buttons' => 'Buttons',
         'no_content' => 'No content to preview',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Messages
-    |--------------------------------------------------------------------------
-    */
     'messages' => [
         'sync_started' => 'Sync started...',
         'sync_completed' => 'Synced :count templates',
@@ -124,13 +116,18 @@ return [
         'create_success' => 'Template created successfully',
         'update_success' => 'Template updated successfully',
         'delete_success' => 'Template deleted successfully',
+        'submit_success' => 'Template submitted to Meta',
+        'submit_success_body' => 'Template status: :status. You will be notified once the template is approved.',
+        'submit_failed' => 'Failed to submit the template to Meta',
+        'quality_refreshed' => 'Quality score refreshed',
+        'quality_refresh_failed' => 'Failed to refresh the quality score',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Parameter Transformers
-    |--------------------------------------------------------------------------
-    */
+    'quality_scores' => [
+        'green' => 'High quality',
+        'yellow' => 'Medium quality',
+        'red' => 'Low quality',
+        'unknown' => 'Pending evaluation',
+    ],
     'transformers' => [
         'date' => 'Date (Gregorian)',
         'datetime' => 'Date & Time (Gregorian)',

@@ -1,0 +1,18 @@
+# Keep the customer's `composer require` archive lean: development, build,
+# test, and editor/AI files are export-ignored, so the published package
+# contains only runtime code (src, config, database, resources) plus
+# composer.json, LICENSE, THIRD_PARTY_NOTICES, and the READMEs.
+# git archive / the tarballs Packistry serves honor these rules.
+/.github            export-ignore
+/.gitattributes     export-ignore
+/.gitignore         export-ignore
+/tests              export-ignore
+/phpunit.xml        export-ignore
+/CLAUDE.md          export-ignore
+/AGENTS.md          export-ignore
+/.claude            export-ignore
+/.agent-native      export-ignore
+/.cursor            export-ignore
+/.cursorrules       export-ignore
+/.idea              export-ignore
+/.DS_Store          export-ignore

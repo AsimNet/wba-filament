@@ -1,30 +1,13 @@
 <?php
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Widget Titles
-    |--------------------------------------------------------------------------
-    */
     'widget_title' => 'WhatsApp Statistics from Meta',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Stat Labels
-    |--------------------------------------------------------------------------
-    */
     'messages_sent' => 'Messages Sent',
     'messages_delivered' => 'Messages Delivered',
     'total_conversations' => 'Total Conversations',
     'marketing_conversations' => 'Marketing Conversations',
     'utility_conversations' => 'Utility Conversations',
     'service_conversations' => 'Service Conversations',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Descriptions
-    |--------------------------------------------------------------------------
-    */
     'last_30_days' => 'Last 30 days',
     'last_7_days' => 'Last 7 days',
     'delivery_rate' => 'Delivery Rate',
@@ -32,20 +15,8 @@ return [
     'marketing_description' => 'Promotional and marketing messages',
     'utility_description' => 'Confirmations and updates',
     'service_description' => 'Responses to customer inquiries',
-
-    /*
-    |--------------------------------------------------------------------------
-    | No Data
-    |--------------------------------------------------------------------------
-    */
     'no_data' => 'No data available',
     'no_data_description' => 'Check API settings',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Template Analytics
-    |--------------------------------------------------------------------------
-    */
     'template_analytics' => 'Template Analytics',
     'template_sent' => 'Times Sent',
     'template_delivered' => 'Times Delivered',
@@ -60,26 +31,21 @@ return [
     'insights_enable_failed' => 'Failed to enable analytics',
     'insights_enable_failed_hint' => 'This feature may not be available in your region (EU, UK, Japan)',
     'analytics_period' => 'Period: :start to :end',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Time Periods
-    |--------------------------------------------------------------------------
-    */
+    'select_period' => 'Select period',
     'periods' => [
         'today' => 'Today',
         'yesterday' => 'Yesterday',
         'last_7_days' => 'Last 7 days',
+        'last_14_days' => 'Last 14 days',
         'last_30_days' => 'Last 30 days',
         'this_month' => 'This month',
         'last_month' => 'Last month',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Conversation Categories
-    |--------------------------------------------------------------------------
-    */
+    'conversion_rates' => 'Conversion rates',
+    'click_rate' => 'Click rate',
+    'data_source' => 'Data source',
+    'data_from_meta' => 'Meta WhatsApp Business API statistics',
+    'data_cached_note' => 'Data refreshes every hour',
     'categories' => [
         'marketing' => 'Marketing',
         'utility' => 'Utility',

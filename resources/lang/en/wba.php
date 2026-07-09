@@ -1,19 +1,8 @@
 <?php
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Navigation & General
-    |--------------------------------------------------------------------------
-    */
     'navigation_group' => 'WhatsApp',
     'plugin_name' => 'WhatsApp Business',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Message Status Labels
-    |--------------------------------------------------------------------------
-    */
     'status' => [
         'pending' => 'Pending',
         'queued' => 'Queued',
@@ -23,46 +12,22 @@ return [
         'failed' => 'Failed',
         'cancelled' => 'Cancelled',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Template Status Labels
-    |--------------------------------------------------------------------------
-    */
     'template_status' => [
         'approved' => 'Approved',
         'pending' => 'Pending',
         'rejected' => 'Rejected',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Language Labels
-    |--------------------------------------------------------------------------
-    */
     'languages' => [
         'ar' => 'Arabic',
         'en' => 'English',
         'en_US' => 'English (US)',
         'en_GB' => 'English (UK)',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Template Categories
-    |--------------------------------------------------------------------------
-    */
     'categories' => [
         'marketing' => 'Marketing',
         'utility' => 'Utility',
         'authentication' => 'Authentication',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Common Actions
-    |--------------------------------------------------------------------------
-    */
     'actions' => [
         'send' => 'Send',
         'cancel' => 'Cancel',
@@ -78,12 +43,6 @@ return [
         'confirm' => 'Confirm',
         'refresh' => 'Refresh',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Notifications
-    |--------------------------------------------------------------------------
-    */
     'notifications' => [
         'message_sent' => 'Message sent successfully',
         'message_queued' => 'Message queued for sending',
@@ -98,12 +57,6 @@ return [
         'connection_success' => 'Connection successful',
         'connection_failed' => 'Connection failed',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Validation Messages
-    |--------------------------------------------------------------------------
-    */
     'validation' => [
         'phone_required' => 'Phone number is required',
         'phone_invalid' => 'Invalid phone number',
@@ -113,36 +66,18 @@ return [
         'insufficient_parameters' => 'Insufficient parameters provided',
         'api_not_configured' => 'API settings are incomplete',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Confirmations
-    |--------------------------------------------------------------------------
-    */
     'confirmations' => [
         'cancel_message' => 'Are you sure you want to cancel this message?',
         'retry_message' => 'Do you want to retry sending this message?',
         'sync_templates' => 'Do you want to sync templates from Meta?',
         'delete_template' => 'Are you sure you want to delete this template?',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Info Messages
-    |--------------------------------------------------------------------------
-    */
     'info' => [
         'cancellation_window' => 'Message can be cancelled within :minutes minute(s) of sending',
         'no_templates' => 'No approved templates found. Sync templates from Meta.',
         'scheduling_info' => 'Message will be sent at the scheduled time',
         'preview_info' => 'This is a preview of the message with the specified variables',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Time Labels
-    |--------------------------------------------------------------------------
-    */
     'time' => [
         'minute' => 'minute',
         'minutes' => 'minutes',
@@ -152,12 +87,11 @@ return [
         'days' => 'days',
         'ago' => 'ago',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Stats Widget
-    |--------------------------------------------------------------------------
-    */
+    'errors' => [
+        'unauthorized' => 'You are not authorized to perform this action',
+        'not_configured' => 'WhatsApp settings are not configured',
+        'send_failed' => 'Failed to send the message',
+    ],
     'stats' => [
         'total_messages' => 'Total Messages',
         'total_description' => 'All messages sent',

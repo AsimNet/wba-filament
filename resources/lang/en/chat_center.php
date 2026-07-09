@@ -1,11 +1,6 @@
 <?php
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Chat Center Page
-    |--------------------------------------------------------------------------
-    */
     'navigation_label' => 'Chat Center',
     'title' => 'Chat Center',
     'conversations' => 'Conversations',
@@ -19,23 +14,16 @@ return [
     'refresh_messages' => 'Refresh',
     'select_conversation' => 'Select a conversation to view messages',
     'select_conversation_hint' => 'Choose from the list to start following conversations.',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Search
-    |--------------------------------------------------------------------------
-    */
     'search_messages' => 'Search messages',
     'search_in_messages' => 'Search in messages...',
     'no_search_results' => 'No matching results',
     'search_results_count' => '{0} No results|{1} One result|[2,*] :count results',
     'load_older_messages' => 'Load older messages',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Media
-    |--------------------------------------------------------------------------
-    */
+    'load_more_chats' => 'Load more conversations',
+    'loading' => 'Loading...',
+    'filter_all' => 'All',
+    'filter_unread' => 'Unread',
+    'no_unread_conversations' => 'No unread conversations',
     'click_to_view' => 'Click to view',
     'tap_to_view' => 'Tap to view',
     'video' => 'Video',
@@ -47,33 +35,15 @@ return [
     'fullscreen' => 'Fullscreen',
     'sticker' => 'Sticker',
     'photo_album' => 'Photo album',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Documents
-    |--------------------------------------------------------------------------
-    */
     'document' => 'Document',
     'loading_document' => 'Loading document...',
     'document_load_failed' => 'Failed to load document',
     'tap_to_preview' => 'Tap to preview',
     'tap_to_download' => 'Tap to download',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Audio
-    |--------------------------------------------------------------------------
-    */
     'audio' => 'Audio',
     'loading_audio' => 'Loading audio...',
     'audio_load_failed' => 'Failed to load audio',
     'tap_to_load' => 'Tap to load',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Contacts
-    |--------------------------------------------------------------------------
-    */
     'contact' => 'Contact',
     'birthday' => 'Birthday',
     'phone' => 'Phone',
@@ -89,59 +59,23 @@ return [
         'iphone' => 'iPhone',
         'other' => 'Other',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Location
-    |--------------------------------------------------------------------------
-    */
     'view_on_map' => 'View on map',
     'location' => 'Location',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Unsupported Messages
-    |--------------------------------------------------------------------------
-    */
     'unsupported_message' => 'Unsupported content (may be a photo album or poll)',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Real-time Notifications
-    |--------------------------------------------------------------------------
-    */
     'new_message' => 'New message',
     'new_message_from' => 'New message from :name',
     'realtime_connected' => 'Connected live',
     'realtime_disconnected' => 'Disconnected',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Service Window (24-hour messaging window)
-    |--------------------------------------------------------------------------
-    */
     'service_window_open' => 'Messaging window open',
     'service_window_closed' => 'Messaging window closed',
     'service_window_expires' => 'Expires in :time',
     'service_window_closed_hint' => 'Send an approved template or wait for customer reply to start conversation',
     'template_required' => 'An approved template is required to contact this customer',
     'free_messaging' => 'You can send free text messages',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Formatting Toolbar
-    |--------------------------------------------------------------------------
-    */
     'format_bold' => 'Bold (*text*)',
     'format_italic' => 'Italic (_text_)',
     'format_strikethrough' => 'Strikethrough (~text~)',
     'format_monospace' => 'Monospace (```text```)',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Reactions
-    |--------------------------------------------------------------------------
-    */
     'add_reaction' => 'Add reaction',
     'reaction_sent' => 'Reaction sent',
     'reaction_failed' => 'Failed to send reaction',
@@ -149,12 +83,6 @@ return [
     'reaction_outgoing_not_allowed' => 'Reactions can only be added to incoming messages',
     'you' => 'You',
     'user' => 'User',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Errors
-    |--------------------------------------------------------------------------
-    */
     'errors' => [
         'send_failed' => 'Failed to send message',
         'connection_lost' => 'Connection lost. Retrying...',
@@ -162,12 +90,6 @@ return [
         'message_too_long' => 'Message too long',
         'message_max_length' => 'Message cannot exceed :max characters',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | CTA URL Button Messages
-    |--------------------------------------------------------------------------
-    */
     'cta_url' => [
         'title' => 'Send Button Message',
         'body_text' => 'Message text',
@@ -193,12 +115,6 @@ return [
         'invalid_url' => 'Please enter a valid URL',
         'sent_success' => 'Button message sent successfully',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Interactive List Messages
-    |--------------------------------------------------------------------------
-    */
     'list' => [
         'title' => 'Send List Message',
         'body_text' => 'Message text',
@@ -245,12 +161,6 @@ return [
         'max_rows' => 'Maximum 10 rows allowed across all sections',
         'sent_success' => 'List message sent successfully',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Interactive Media Carousel Messages
-    |--------------------------------------------------------------------------
-    */
     'carousel' => [
         'title' => 'Send Carousel Message',
         'body_text' => 'Message text',
