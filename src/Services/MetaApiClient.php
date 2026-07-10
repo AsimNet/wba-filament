@@ -3,7 +3,6 @@
 namespace Asimnet\WbaFilament\Services;
 
 use Asimnet\WbaFilament\Concerns\HasTenantSupport;
-use Asimnet\WbaFilament\Models\WbaInteractiveMenu;
 use Exception;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Support\Arr;
@@ -1680,53 +1679,6 @@ class MetaApiClient
         }
 
         return $results;
-    }
-
-    /**
-     * Send an interactive menu (buttons or list) using a WbaInteractiveMenu model
-     *
-     * @param  string  $phone  The recipient phone number
-     * @param  WbaInteractiveMenu  $menu  The interactive menu to send
-     */
-    public function sendInteractiveMenu(string $phone, WbaInteractiveMenu $menu): ?array
-    {
-        if (! $menu->isActive()) {
-            throw new Exception(__('wba-filament::validation.api.menu_not_active'));
-        }
-
-        $items = $menu->items;
-
-        if ($items->isEmpty()) {
-            throw new Exception(__('wba-filament::validation.api.menu_no_items'));
-        }
-
-        if ($menu->isButtonsType()) {
-            // Send as reply buttons (max 3)
-            $buttons = $items->take(3)->map(fn ($item) => [
-                'id' => $item->item_id,
-                'title' => $item->title,
-            ])->toArray();
-
-            return $this->sendReplyButtons(
-                $phone,
-                $menu->body_text,
-                $buttons,
-                $menu->header_text,
-                $menu->footer_text
-            );
-        }
-
-        // Send as list message
-        $rows = $items->take(10)->map(fn ($item) => $item->toListRowFormat())->toArray();
-
-        return $this->sendListMessage(
-            $phone,
-            $menu->body_text,
-            $menu->button_text ?? __('wba-filament::interactive_menus.default_button_text'),
-            [['rows' => $rows]], // Single section with all rows
-            $menu->header_text,
-            $menu->footer_text
-        );
     }
 
     /**

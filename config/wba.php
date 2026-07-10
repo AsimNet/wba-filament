@@ -275,25 +275,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Interactive Menu Handlers
-    |--------------------------------------------------------------------------
-    |
-    | Register custom handlers for interactive menu items. Handlers must
-    | implement Asimnet\WbaFilament\Contracts\InteractiveMenuHandler.
-    |
-    | Example:
-    |   'interactive_menu_handlers' => [
-    |       \App\WbaHandlers\FamilyTreeHandler::class,
-    |       \App\WbaHandlers\ServicesHandler::class,
-    |   ],
-    |
-    */
-    'interactive_menu_handlers' => [
-        // Register your custom handlers here
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Real-time Configuration
     |--------------------------------------------------------------------------
     |

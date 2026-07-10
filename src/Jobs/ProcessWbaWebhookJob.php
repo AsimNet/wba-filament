@@ -10,7 +10,6 @@ use Asimnet\WbaFilament\Events\MessageRead;
 use Asimnet\WbaFilament\Events\MessageSent;
 use Asimnet\WbaFilament\Events\ReactionReceived;
 use Asimnet\WbaFilament\Models\WbaConversation;
-use Asimnet\WbaFilament\Models\WbaInteractiveMenu;
 use Asimnet\WbaFilament\Models\WbaMessage;
 use Asimnet\WbaFilament\Models\WbaReaction;
 use Illuminate\Bus\Queueable;
@@ -180,52 +179,11 @@ class ProcessWbaWebhookJob implements ShouldQueue
                 return;
             }
 
-            $phone = $message['from'] ?? null;
-
             $conversation = WbaConversation::createFromWebhook($message, $contacts);
             ConversationMessageReceived::dispatch($conversation);
-
-            // Process interactive message responses first
-            $messageType = $message['type'] ?? '';
-            $isInteractive = in_array($messageType, ['interactive', 'button']);
-
-            // Send welcome menu for any non-interactive message (with cooldown)
-            if ($phone && ! $isInteractive) {
-                $this->dispatchWelcomeMenu($phone);
-            }
-
-            // Process interactive message responses
-            if ($isInteractive) {
-                Log::info('WBA: Dispatching interactive response job', [
-                    'conversation_id' => $conversation->id,
-                    'message_type' => $messageType,
-                    'tenant_id' => $this->tenantId,
-                ]);
-                ProcessInteractiveResponseJob::dispatch($conversation->id, $this->tenantId);
-            }
         } catch (\Throwable $e) {
             Log::error('WBA Webhook Job: Failed to store incoming message', [
                 'error' => $e->getMessage(),
-            ]);
-        }
-    }
-
-    /**
-     * Dispatch welcome menu job if configured.
-     */
-    protected function dispatchWelcomeMenu(string $phone): void
-    {
-        // Check if there's an active welcome menu before dispatching
-        if (WbaInteractiveMenu::active()->welcome()->exists()) {
-            Log::info('WBA: Dispatching welcome menu job', [
-                'phone' => $phone,
-                'tenant_id' => $this->tenantId,
-            ]);
-            SendWelcomeMenuJob::dispatch($phone, $this->tenantId);
-        } else {
-            Log::debug('WBA: No active welcome menu to dispatch', [
-                'phone' => $phone,
-                'tenant_id' => $this->tenantId,
             ]);
         }
     }

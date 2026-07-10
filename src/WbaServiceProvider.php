@@ -8,7 +8,6 @@ use Asimnet\WbaFilament\Http\Controllers\WebhookController;
 use Asimnet\WbaFilament\Services\MetaApiClient;
 use Asimnet\WbaFilament\Services\TemplateSyncService;
 use Asimnet\WbaFilament\Services\WbaService;
-use Asimnet\WbaFilament\Support\InteractiveMenuHandlerRegistry;
 use Asimnet\WbaFilament\Support\SimulatedMetaApi;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
@@ -38,8 +37,6 @@ class WbaServiceProvider extends PackageServiceProvider
                 'add_read_at_to_wba_conversations_table',
                 'create_wba_reactions_table',
                 'create_wba_quick_replies_table',
-                'create_wba_interactive_menus_table',
-                'create_wba_working_hours_table',
             ])
             ->hasTranslations()
             ->hasViews(static::$viewNamespace)
@@ -73,11 +70,6 @@ class WbaServiceProvider extends PackageServiceProvider
                 $app->make(MetaApiClient::class),
                 $app->make(TemplateSyncService::class)
             );
-        });
-
-        // Registry for interactive menu handlers
-        $this->app->singleton(InteractiveMenuHandlerRegistry::class, function ($app) {
-            return new InteractiveMenuHandlerRegistry;
         });
     }
 

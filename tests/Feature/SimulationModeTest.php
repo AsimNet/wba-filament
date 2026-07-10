@@ -56,7 +56,7 @@ class SimulationModeTest extends TestCase
         $this->assertNotNull($template->quality_score_updated_at);
     }
 
-    public function test_simulate_activity_command_creates_incoming_conversations(): void
+    public function test_simulate_activity_command_creates_incoming_conversations_and_english_replies(): void
     {
         $this->artisan('wba:simulate-activity', ['--messages' => 3])->assertSuccessful();
 
@@ -64,6 +64,10 @@ class SimulationModeTest extends TestCase
             3,
             WbaConversation::query()->where('direction', 'incoming')->count(),
         );
+
+        $replies = WbaConversation::query()->where('direction', 'outgoing')->get();
+        $this->assertCount(1, $replies); // every second incoming chat gets an agent reply
+        $this->assertDoesNotMatchRegularExpression('/[\x{0600}-\x{06FF}]/u', $replies->first()->body, 'agent replies are English, not Arabic');
     }
 
     public function test_simulate_activity_command_refuses_when_simulation_is_disabled(): void

@@ -52,8 +52,6 @@ return [
         'rate_limited' => 'Rate limit exceeded. Please try again later',
         'invalid_credentials' => 'Invalid credentials',
         'max_buttons_exceeded' => 'Maximum of 3 buttons allowed',
-        'menu_not_active' => 'Interactive menu is not active',
-        'menu_no_items' => 'Interactive menu has no items',
     ],
 
     /*

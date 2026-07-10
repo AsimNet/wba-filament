@@ -1,6 +1,6 @@
 # WBA Filament
 
-A comprehensive WhatsApp Business API plugin for Filament 5.x — chat center, message templates, interactive menus, quick replies, working hours, and multi-tenant support.
+A comprehensive WhatsApp Business API plugin for Filament 5.x — chat center, message templates, quick replies, and multi-tenant support.
 
 WBA Filament is commercial software distributed through the private schemava.dev Composer registry. Get a license at [schemava.dev/wba](https://schemava.dev/wba).
 
@@ -13,8 +13,6 @@ WBA Filament is commercial software distributed through the private schemava.dev
 - **Filament Actions**: Ready-to-use table and bulk actions for sending messages
 - **Webhook Support**: Receive and store all incoming messages and status updates
 - **Quick Replies**: Canned responses for fast answers in the Chat Center
-- **Interactive Menus**: Button and list menus with pluggable action handlers and an automatic welcome menu
-- **Working Hours**: Schedule-aware auto-replies and welcome-menu cooldowns
 - **Simulation Mode**: Evaluate everything without a Meta account (`WBA_SIMULATE`)
 - **Multi-Tenant**: Full support for multi-tenant applications
 - **Arabic Support**: Built-in Arabic language support with Hijri date transformers
@@ -94,8 +92,6 @@ WbaPlugin::make()
     ->sendMessagePage(true)      // Enable standalone send message page
     ->chatCenterPage(true)       // Enable Chat Center for viewing/replying to messages
     ->quickReplyResource(true)   // Enable quick replies management
-    ->interactiveMenuResource(true) // Enable the interactive menus builder
-    ->workingHoursPage(true)     // Enable the working hours settings page
     ->statsWidget(true)          // Enable dashboard stats widget
     ->analyticsWidget(true)      // Enable Meta API analytics widget
     ->navigationGroup('WhatsApp')

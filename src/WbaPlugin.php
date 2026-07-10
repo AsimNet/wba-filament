@@ -4,8 +4,6 @@ namespace Asimnet\WbaFilament;
 
 use Asimnet\WbaFilament\Filament\Pages\ChatCenter;
 use Asimnet\WbaFilament\Filament\Pages\SendMessage;
-use Asimnet\WbaFilament\Filament\Pages\WorkingHoursSettings;
-use Asimnet\WbaFilament\Filament\Resources\WbaInteractiveMenuResource;
 use Asimnet\WbaFilament\Filament\Resources\WbaMessageResource;
 use Asimnet\WbaFilament\Filament\Resources\WbaQuickReplyResource;
 use Asimnet\WbaFilament\Filament\Resources\WbaTemplateResource;
@@ -26,13 +24,9 @@ class WbaPlugin implements Plugin
 
     protected bool $hasQuickReplyResource = true;
 
-    protected bool $hasInteractiveMenuResource = true;
-
     protected bool $hasSendMessagePage = true;
 
     protected bool $hasChatCenterPage = true;
-
-    protected bool $hasWorkingHoursPage = true;
 
     protected bool $hasStatsWidget = true;
 
@@ -90,20 +84,12 @@ class WbaPlugin implements Plugin
             $resources[] = WbaQuickReplyResource::class;
         }
 
-        if ($this->hasInteractiveMenuResource) {
-            $resources[] = WbaInteractiveMenuResource::class;
-        }
-
         if ($this->hasSendMessagePage) {
             $pages[] = SendMessage::class;
         }
 
         if ($this->hasChatCenterPage) {
             $pages[] = ChatCenter::class;
-        }
-
-        if ($this->hasWorkingHoursPage) {
-            $pages[] = WorkingHoursSettings::class;
         }
 
         if ($this->hasStatsWidget) {
@@ -156,16 +142,6 @@ class WbaPlugin implements Plugin
     }
 
     /**
-     * Enable or disable the interactive menu resource
-     */
-    public function interactiveMenuResource(bool $enabled = true): static
-    {
-        $this->hasInteractiveMenuResource = $enabled;
-
-        return $this;
-    }
-
-    /**
      * Enable or disable the send message page
      */
     public function sendMessagePage(bool $enabled = true): static
@@ -181,16 +157,6 @@ class WbaPlugin implements Plugin
     public function chatCenterPage(bool $enabled = true): static
     {
         $this->hasChatCenterPage = $enabled;
-
-        return $this;
-    }
-
-    /**
-     * Enable or disable the working hours settings page
-     */
-    public function workingHoursPage(bool $enabled = true): static
-    {
-        $this->hasWorkingHoursPage = $enabled;
 
         return $this;
     }
@@ -349,14 +315,6 @@ class WbaPlugin implements Plugin
     }
 
     /**
-     * Check if interactive menu resource is enabled
-     */
-    public function hasInteractiveMenuResource(): bool
-    {
-        return $this->hasInteractiveMenuResource;
-    }
-
-    /**
      * Check if send message page is enabled
      */
     public function hasSendMessagePage(): bool
@@ -370,14 +328,6 @@ class WbaPlugin implements Plugin
     public function hasChatCenterPage(): bool
     {
         return $this->hasChatCenterPage;
-    }
-
-    /**
-     * Check if working hours settings page is enabled
-     */
-    public function hasWorkingHoursPage(): bool
-    {
-        return $this->hasWorkingHoursPage;
     }
 
     /**
