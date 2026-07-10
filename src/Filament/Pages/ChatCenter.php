@@ -25,7 +25,7 @@ class ChatCenter extends Page
 
     public static function shouldRegisterNavigation(): bool
     {
-        return MetaApiClient::hasValidConnection();
+        return WbaPlugin::get()->isAuthorized() && MetaApiClient::hasValidConnection();
     }
 
     protected string $view = 'wba-filament::filament.pages.chat-center';
@@ -164,7 +164,7 @@ class ChatCenter extends Page
      */
     public static function canAccess(): bool
     {
-        return WbaAuthorization::canAccessChatCenter();
+        return WbaPlugin::get()->isAuthorized() && WbaAuthorization::canAccessChatCenter();
     }
 
     public function getTitle(): string|Htmlable

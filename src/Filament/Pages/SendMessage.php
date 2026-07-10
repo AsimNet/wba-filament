@@ -32,7 +32,12 @@ class SendMessage extends Page implements HasForms
 
     public static function shouldRegisterNavigation(): bool
     {
-        return MetaApiClient::hasValidConnection();
+        return WbaPlugin::get()->isAuthorized() && MetaApiClient::hasValidConnection();
+    }
+
+    public static function canAccess(): bool
+    {
+        return WbaPlugin::get()->isAuthorized() && parent::canAccess();
     }
 
     public static function getNavigationGroup(): ?string

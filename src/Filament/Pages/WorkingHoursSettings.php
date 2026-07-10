@@ -28,7 +28,12 @@ class WorkingHoursSettings extends Page implements HasForms
 
     public static function shouldRegisterNavigation(): bool
     {
-        return MetaApiClient::hasValidConnection() && WbaAuthorization::canAccessChatCenter();
+        return WbaPlugin::get()->isAuthorized() && MetaApiClient::hasValidConnection() && WbaAuthorization::canAccessChatCenter();
+    }
+
+    public static function canAccess(): bool
+    {
+        return WbaPlugin::get()->isAuthorized() && parent::canAccess();
     }
 
     public static function getNavigationGroup(): ?string

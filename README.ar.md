@@ -102,7 +102,8 @@ WbaPlugin::make()
     ->navigationSort(100)
     ->cancellationWindow(5)      // دقائق قبل إرسال الرسالة
     ->defaultQueue('whatsapp')
-    ->credentialsResolver(MyCredentialsResolver::class);
+    ->credentialsResolver(MyCredentialsResolver::class)
+    ->authorize(fn () => auth()->user()?->can('manage-whatsapp')); // تقييد كل شاشات الإضافة
 ```
 
 ## الاستخدام الأساسي

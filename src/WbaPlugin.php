@@ -48,6 +48,8 @@ class WbaPlugin implements Plugin
 
     protected ?string $credentialsResolver = null;
 
+    protected bool|Closure $authorized = true;
+
     public static function make(): static
     {
         return app(static::class);
@@ -261,6 +263,23 @@ class WbaPlugin implements Plugin
         $this->credentialsResolver = $resolverClass;
 
         return $this;
+    }
+
+    /**
+     * Gate every WBA surface (resources, pages, widgets) behind a callback,
+     * e.g. ->authorize(fn () => auth()->user()?->can('manage-whatsapp')).
+     * Defaults to true so a fresh install works out of the box.
+     */
+    public function authorize(bool|Closure $callback): static
+    {
+        $this->authorized = $callback;
+
+        return $this;
+    }
+
+    public function isAuthorized(): bool
+    {
+        return (bool) $this->evaluate($this->authorized);
     }
 
     /**

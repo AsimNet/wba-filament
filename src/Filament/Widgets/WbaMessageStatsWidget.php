@@ -17,7 +17,7 @@ class WbaMessageStatsWidget extends StatsOverviewWidget
 
     public static function canView(): bool
     {
-        return WbaPlugin::get()->hasStatsWidget();
+        return WbaPlugin::get()->isAuthorized() && WbaPlugin::get()->hasStatsWidget();
     }
 
     protected function getStats(): array

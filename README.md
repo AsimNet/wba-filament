@@ -102,7 +102,8 @@ WbaPlugin::make()
     ->navigationSort(100)
     ->cancellationWindow(5)      // Minutes before message is sent
     ->defaultQueue('whatsapp')
-    ->credentialsResolver(MyCredentialsResolver::class);
+    ->credentialsResolver(MyCredentialsResolver::class)
+    ->authorize(fn () => auth()->user()?->can('manage-whatsapp')); // Gate every WBA screen
 ```
 
 ## Basic Usage

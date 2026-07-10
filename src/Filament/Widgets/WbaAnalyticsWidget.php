@@ -16,7 +16,7 @@ class WbaAnalyticsWidget extends StatsOverviewWidget
 
     public static function canView(): bool
     {
-        return WbaPlugin::get()->hasAnalyticsWidget();
+        return WbaPlugin::get()->isAuthorized() && WbaPlugin::get()->hasAnalyticsWidget();
     }
 
     protected function getStats(): array
