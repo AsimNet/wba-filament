@@ -32,7 +32,7 @@
 يُثبَّت WBA Filament من سجل schemava.dev الخاص باستخدام رمز الرخصة الذي تستلمه بعد الشراء:
 
 ```bash
-composer config repositories.schemava composer https://repo.schemava.dev
+composer config repositories.schemava composer https://repo.schemava.dev/r/plugins
 composer config bearer.repo.schemava.dev YOUR-LICENSE-TOKEN
 composer require asimnet/wba-filament
 ```

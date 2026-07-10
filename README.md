@@ -32,7 +32,7 @@ WBA Filament is commercial software distributed through the private schemava.dev
 WBA Filament is installed from the private schemava.dev registry using the license token you receive after purchase:
 
 ```bash
-composer config repositories.schemava composer https://repo.schemava.dev
+composer config repositories.schemava composer https://repo.schemava.dev/r/plugins
 composer config bearer.repo.schemava.dev YOUR-LICENSE-TOKEN
 composer require asimnet/wba-filament
 ```
