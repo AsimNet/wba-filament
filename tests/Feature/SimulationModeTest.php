@@ -42,6 +42,20 @@ class SimulationModeTest extends TestCase
         $this->assertSame('APPROVED', $templates[0]['status']);
     }
 
+    public function test_template_sync_persists_templates_with_all_synced_columns(): void
+    {
+        \Asimnet\WbaFilament\Facades\Wba::syncTemplates();
+
+        $template = \Asimnet\WbaFilament\Models\WbaTemplate::query()
+            ->where('meta_template_name', 'order_confirmation')
+            ->first();
+
+        $this->assertNotNull($template);
+        $this->assertSame('sim_1001', $template->meta_template_id);
+        $this->assertSame('GREEN', $template->quality_score);
+        $this->assertNotNull($template->quality_score_updated_at);
+    }
+
     public function test_simulate_activity_command_creates_incoming_conversations(): void
     {
         $this->artisan('wba:simulate-activity', ['--messages' => 3])->assertSuccessful();

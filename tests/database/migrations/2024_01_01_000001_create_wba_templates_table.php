@@ -21,6 +21,9 @@ return new class extends Migration
             $table->json('example_data')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamp('synced_at')->nullable();
+            $table->string('meta_template_id')->nullable()->index(); // Meta's template id, used for quality-score lookups
+            $table->string('quality_score')->nullable(); // GREEN | YELLOW | RED | UNKNOWN
+            $table->timestamp('quality_score_updated_at')->nullable();
             $table->timestamps();
 
             $table->unique(['meta_template_name', 'language']);
