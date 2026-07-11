@@ -18,24 +18,23 @@ class SimulateActivityCommand extends Command
     protected $description = 'Generate simulated WhatsApp activity through the real webhook pipeline (requires WBA_SIMULATE=true)';
 
     protected const SAMPLE_SENDERS = [
-        'أحمد العتيبي',
-        'نورة القحطاني',
-        'خالد الحربي',
-        'سارة المطيري',
-        'Mohammed Ali',
-        'Fatimah Hassan',
+        'Maria García',
+        'John Smith',
+        'Yuki Tanaka',
+        'Amelia Brown',
+        'Lucas Meyer',
+        'Sofia Rossi',
     ];
 
     protected const SAMPLE_TEXTS = [
-        'السلام عليكم، أريد الاستفسار عن خدماتكم',
-        'هل يمكن تحديث بياناتي؟',
-        'شكراً جزيلاً على التواصل',
-        'متى موعد الفعالية القادمة؟',
-        'أرغب في تسجيل أبنائي في النشاط',
         'Hello, I have a question about my order',
         'Can you send me the details please?',
         'Thank you!',
         'Is the office open tomorrow?',
+        'Hi! Do you ship internationally?',
+        'What are your opening hours?',
+        'I would like to update my contact details',
+        'When is the next event?',
     ];
 
     protected const SAMPLE_REPLIES = [
