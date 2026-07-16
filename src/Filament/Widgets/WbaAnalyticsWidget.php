@@ -86,7 +86,7 @@ class WbaAnalyticsWidget extends StatsOverviewWidget
         $messagingData = $apiClient->getMessagingAnalytics((string) $start, (string) $end, 'DAY');
 
         // Fetch conversation analytics
-        $conversationData = $apiClient->getConversationAnalytics((string) $start, (string) $end, 'MONTH', ['conversation_category']);
+        $conversationData = $apiClient->getConversationAnalytics((string) $start, (string) $end, 'MONTHLY', ['conversation_category']);
 
         $result = [
             'sent' => 0,
