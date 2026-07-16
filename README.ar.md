@@ -54,16 +54,51 @@ php artisan migrate
 php artisan vendor:publish --tag="wba-filament-config"
 ```
 
+> **يتطلب WBA Filament تشغيل معالج طوابير (Queue Worker) بشكل دائم.** تُعالج الـ webhooks الواردة والرسائل الصادرة عبر الطابور — وبدون معالج طوابير، تُستقبل الـ webhooks لكنها لا تُعالج أبداً ويبقى صندوق الوارد في مركز المحادثات فارغاً. في بيئة الإنتاج، أبقِ المعالج قيد التشغيل باستخدام [Laravel Horizon](https://laravel.com/docs/horizon) (مع Redis) أو مدير عمليات مثل systemd:
+>
+> ```ini
+> # /etc/systemd/system/queue-worker.service
+> [Unit]
+> Description=Laravel queue worker
+> After=network.target
+>
+> [Service]
+> User=www-data
+> Restart=always
+> ExecStart=/usr/bin/php /var/www/your-app/artisan queue:work --sleep=3 --tries=3
+>
+> [Install]
+> WantedBy=multi-user.target
+> ```
+>
+> فعّله عبر `systemctl enable --now queue-worker`. أما في بيئة التطوير المحلية فيكفي تشغيل `php artisan queue:work`.
+
 ## الإعدادات
 
-أضف بيانات اعتماد WhatsApp Business API إلى ملف `.env`:
+أضف بيانات اعتماد WhatsApp Business API إلى ملف `.env`. القائمة الكاملة:
 
 ```env
-WBA_BUSINESS_ACCOUNT_ID=your_business_account_id
-WBA_PHONE_NUMBER_ID=your_phone_number_id
-WBA_ACCESS_TOKEN=your_access_token
-WBA_WEBHOOK_VERIFY_TOKEN=your_webhook_verify_token
+# مطلوب — بيانات اعتماد Meta API
+WBA_APP_ID=               # معرّف تطبيق Meta (لوحة التطبيق → App settings → Basic)
+WBA_BUSINESS_ACCOUNT_ID=  # معرّف حساب WhatsApp Business (WABA) — وليس معرّف Business portfolio!
+WBA_PHONE_NUMBER_ID=      # معرّف رقم الهاتف (WhatsApp Manager → Phone numbers)
+WBA_ACCESS_TOKEN=         # رمز وصول دائم (يُنصح برمز System User)
+
+# مطلوب للـ webhooks (الرسائل الواردة وتحديثات الحالة)
+WBA_WEBHOOK_VERIFY_TOKEN= # أي نص عشوائي تختاره — تعيده Meta أثناء مصافحة التحقق
+WBA_WEBHOOK_SECRET=       # Meta App secret (App settings → Basic) — طلبات webhook غير الموقعة تُرفض في الإنتاج
+
+# اختياري
+WBA_API_URL=https://graph.facebook.com/v24.0   # عنوان Graph API الأساسي (الافتراضي v24.0)
 ```
+
+> **تحذير: معرّف WABA ≠ معرّف Business portfolio.** كلاهما معرّف رقمي متشابه الشكل ويسهل الخلط بينهما. يجب أن يكون `WBA_BUSINESS_ACCOUNT_ID` هو **معرّف حساب WhatsApp Business (WABA)**، وتجده في **WhatsApp Manager → نظرة عامة على الحساب (Account overview)** (أو في لوحة التطبيق تحت **WhatsApp → API Setup** باسم "WhatsApp Business Account ID"). أما **معرّف Business portfolio** الظاهر في إعدادات Meta Business Suite فهو معرّف مختلف — واستخدامه سيؤدي إلى فشل جميع طلبات API.
+
+بعد ضبط بيانات الاعتماد، هيّئ الـ webhook في لوحة تطبيق Meta: وجّه **Callback URL** إلى `{APP_URL}/api/wba/webhook`، وأدخل قيمة `WBA_WEBHOOK_VERIFY_TOKEN` في خانة Verify Token، وبعد نجاح التحقق اشترك في حقل **messages**. راجع قسم [Webhooks](#webhooks) للخطوات التفصيلية.
+
+> **ملاحظة للإنتاج:** إذا كانت الإعدادات مخزّنة مؤقتاً، فلن تُلتقط تغييرات `.env` حتى تشغّل `php artisan config:cache` مجدداً. شغّله بعد كل تغيير في بيانات الاعتماد.
+
+> **تشغيل عامل طابور (queue worker) مطلوب لاستقبال الرسائل الواردة** — تُعالج حمولات webhook بشكل غير متزامن. راجع قسم [تهيئة الطوابير](#تهيئة-الطوابير).
 
 ## تسجيل الإضافة
 

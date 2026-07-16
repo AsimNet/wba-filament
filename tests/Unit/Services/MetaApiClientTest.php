@@ -660,4 +660,39 @@ class MetaApiClientTest extends TestCase
 
         $client->sendMarketingMessage('966500000000', 'promo_template', 'ar');
     }
+
+    public function test_get_conversation_analytics_defaults_to_daily_granularity(): void
+    {
+        Http::fake([
+            'graph.facebook.com/*' => Http::response([
+                'conversation_analytics' => ['data' => []],
+            ], 200),
+        ]);
+
+        $client = new MetaApiClient;
+        $client->getConversationAnalytics('1750000000', '1752000000');
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->data()['fields'] ?? '', 'granularity(DAILY)');
+        });
+    }
+
+    public function test_get_conversation_analytics_sends_monthly_granularity(): void
+    {
+        Http::fake([
+            'graph.facebook.com/*' => Http::response([
+                'conversation_analytics' => ['data' => []],
+            ], 200),
+        ]);
+
+        $client = new MetaApiClient;
+        $client->getConversationAnalytics('1750000000', '1752000000', 'MONTHLY', ['conversation_category']);
+
+        Http::assertSent(function ($request) {
+            $fields = $request->data()['fields'] ?? '';
+
+            return str_contains($fields, 'granularity(MONTHLY)')
+                && str_contains($fields, 'dimensions([conversation_category])');
+        });
+    }
 }

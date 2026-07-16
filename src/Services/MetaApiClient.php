@@ -1188,13 +1188,13 @@ class MetaApiClient
      *
      * @param  string  $start  Start date (Unix timestamp in seconds)
      * @param  string  $end  End date (Unix timestamp in seconds)
-     * @param  string  $granularity  HALF_HOUR, DAY, or MONTH
+     * @param  string  $granularity  HALF_HOUR, DAILY, or MONTHLY
      * @param  array  $dimensions  conversation_category, conversation_type, country, phone
      */
     public function getConversationAnalytics(
         string $start,
         string $end,
-        string $granularity = 'DAY',
+        string $granularity = 'DAILY',
         array $dimensions = ['conversation_category', 'conversation_type']
     ): ?array {
         if (! $this->isConfigured) {

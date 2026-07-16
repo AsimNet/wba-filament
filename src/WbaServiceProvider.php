@@ -2,10 +2,12 @@
 
 namespace Asimnet\WbaFilament;
 
+use Asimnet\WbaFilament\Console\DoctorCommand;
 use Asimnet\WbaFilament\Console\MmLiteStatusCommand;
 use Asimnet\WbaFilament\Console\SimulateActivityCommand;
 use Asimnet\WbaFilament\Http\Controllers\WebhookController;
 use Asimnet\WbaFilament\Services\MetaApiClient;
+use Asimnet\WbaFilament\Services\SetupCheckService;
 use Asimnet\WbaFilament\Services\TemplateSyncService;
 use Asimnet\WbaFilament\Services\WbaService;
 use Asimnet\WbaFilament\Support\SimulatedMetaApi;
@@ -41,6 +43,7 @@ class WbaServiceProvider extends PackageServiceProvider
             ->hasTranslations()
             ->hasViews(static::$viewNamespace)
             ->hasCommands([
+                DoctorCommand::class,
                 MmLiteStatusCommand::class,
                 SimulateActivityCommand::class,
             ])
@@ -59,6 +62,10 @@ class WbaServiceProvider extends PackageServiceProvider
         // where tenant context may change between requests.
         $this->app->scoped(MetaApiClient::class, function ($app) {
             return new MetaApiClient;
+        });
+
+        $this->app->scoped(SetupCheckService::class, function ($app) {
+            return new SetupCheckService($app->make(MetaApiClient::class));
         });
 
         $this->app->scoped(TemplateSyncService::class, function ($app) {

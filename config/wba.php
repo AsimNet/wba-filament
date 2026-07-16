@@ -52,7 +52,9 @@ return [
         'middleware' => ['api'],
         'prefix' => 'api/wba',
         'queue' => env('WBA_WEBHOOK_QUEUE', 'default'), // Queue for async webhook processing
-        'delay' => env('WBA_WEBHOOK_DELAY', 60), // Delay in seconds before processing (spreads load)
+        // Delay in seconds before processing. Defaults to 0 so messages show
+        // up immediately; raise it (e.g. 60) only if you need to spread load.
+        'delay' => env('WBA_WEBHOOK_DELAY', 0),
     ],
 
     /*
@@ -271,6 +273,9 @@ return [
 
         // Who can access message history
         'view_messages' => null, // fn ($user) => $user->can('wba.view_messages')
+
+        // Who can access the Setup page
+        'access_setup' => null, // fn ($user) => $user->isAdmin()
     ],
 
     /*

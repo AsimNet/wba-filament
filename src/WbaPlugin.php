@@ -4,6 +4,7 @@ namespace Asimnet\WbaFilament;
 
 use Asimnet\WbaFilament\Filament\Pages\ChatCenter;
 use Asimnet\WbaFilament\Filament\Pages\SendMessage;
+use Asimnet\WbaFilament\Filament\Pages\Setup;
 use Asimnet\WbaFilament\Filament\Resources\WbaMessageResource;
 use Asimnet\WbaFilament\Filament\Resources\WbaQuickReplyResource;
 use Asimnet\WbaFilament\Filament\Resources\WbaTemplateResource;
@@ -28,6 +29,8 @@ class WbaPlugin implements Plugin
     protected bool $hasSendMessagePage = true;
 
     protected bool $hasChatCenterPage = true;
+
+    protected bool $hasSetupPage = true;
 
     protected bool $hasStatsWidget = true;
 
@@ -141,6 +144,10 @@ class WbaPlugin implements Plugin
             $pages[] = ChatCenter::class;
         }
 
+        if ($this->hasSetupPage) {
+            $pages[] = Setup::class;
+        }
+
         if ($this->hasStatsWidget) {
             $widgets[] = WbaMessageStatsWidget::class;
         }
@@ -206,6 +213,16 @@ class WbaPlugin implements Plugin
     public function chatCenterPage(bool $enabled = true): static
     {
         $this->hasChatCenterPage = $enabled;
+
+        return $this;
+    }
+
+    /**
+     * Enable or disable the setup page
+     */
+    public function setupPage(bool $enabled = true): static
+    {
+        $this->hasSetupPage = $enabled;
 
         return $this;
     }
@@ -377,6 +394,14 @@ class WbaPlugin implements Plugin
     public function hasChatCenterPage(): bool
     {
         return $this->hasChatCenterPage;
+    }
+
+    /**
+     * Check if the setup page is enabled
+     */
+    public function hasSetupPage(): bool
+    {
+        return $this->hasSetupPage;
     }
 
     /**

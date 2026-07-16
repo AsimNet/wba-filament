@@ -54,16 +54,51 @@ Publish the config file:
 php artisan vendor:publish --tag="wba-filament-config"
 ```
 
+> **WBA Filament requires a running queue worker.** Incoming webhooks and outgoing messages are processed on the queue — without a worker, webhooks are accepted but never processed and the Chat Center inbox stays empty. In production, keep a worker running with [Laravel Horizon](https://laravel.com/docs/horizon) (Redis) or a process manager such as systemd:
+>
+> ```ini
+> # /etc/systemd/system/queue-worker.service
+> [Unit]
+> Description=Laravel queue worker
+> After=network.target
+>
+> [Service]
+> User=www-data
+> Restart=always
+> ExecStart=/usr/bin/php /var/www/your-app/artisan queue:work --sleep=3 --tries=3
+>
+> [Install]
+> WantedBy=multi-user.target
+> ```
+>
+> Enable it with `systemctl enable --now queue-worker`. For local development, `php artisan queue:work` is enough.
+
 ## Configuration
 
-Add your WhatsApp Business API credentials to your `.env` file:
+Add your WhatsApp Business API credentials to your `.env` file. Full checklist:
 
 ```env
-WBA_BUSINESS_ACCOUNT_ID=your_business_account_id
-WBA_PHONE_NUMBER_ID=your_phone_number_id
-WBA_ACCESS_TOKEN=your_access_token
-WBA_WEBHOOK_VERIFY_TOKEN=your_webhook_verify_token
+# Required — Meta API credentials
+WBA_APP_ID=               # Meta App ID (App Dashboard → App settings → Basic)
+WBA_BUSINESS_ACCOUNT_ID=  # WhatsApp Business Account (WABA) id — NOT the Business portfolio id!
+WBA_PHONE_NUMBER_ID=      # Phone number id (WhatsApp Manager → Phone numbers)
+WBA_ACCESS_TOKEN=         # Permanent access token (a System User token is recommended)
+
+# Required for webhooks (incoming messages & status updates)
+WBA_WEBHOOK_VERIFY_TOKEN= # any random string you choose — echoed back in Meta's verify handshake
+WBA_WEBHOOK_SECRET=       # Meta App secret (App settings → Basic) — unsigned webhooks are rejected in production
+
+# Optional
+WBA_API_URL=https://graph.facebook.com/v24.0   # Graph API base URL (defaults to v24.0)
 ```
+
+> **Warning: WABA id ≠ Business portfolio id.** Both are opaque numeric ids and are easy to confuse. `WBA_BUSINESS_ACCOUNT_ID` must be the **WhatsApp Business Account (WABA) id**, which you'll find in **WhatsApp Manager → Account overview** (or in the App Dashboard under **WhatsApp → API Setup** as "WhatsApp Business Account ID"). The **Business portfolio id** shown in Meta Business Suite settings is a different id — using it will make every API call fail.
+
+After setting the credentials, configure the webhook in the Meta App Dashboard: point the **Callback URL** at `{APP_URL}/api/wba/webhook`, enter your `WBA_WEBHOOK_VERIFY_TOKEN` as the Verify Token, and — after verification succeeds — subscribe to the **messages** field. See the [Webhooks](#webhooks) section for the step-by-step flow.
+
+> **Production note:** if your config is cached, changes to `.env` are not picked up until you run `php artisan config:cache` again. Run it after every credential change.
+
+> **A running queue worker is required for incoming messages** — webhook payloads are processed asynchronously. See [Queue Configuration](#queue-configuration).
 
 ## Panel Registration
 
@@ -91,6 +126,7 @@ WbaPlugin::make()
     ->messageResource(true)      // Enable message log resource
     ->sendMessagePage(true)      // Enable standalone send message page
     ->chatCenterPage(true)       // Enable Chat Center for viewing/replying to messages
+    ->setupPage(true)            // Enable the guided Setup page (connection checks, webhook URL, test message)
     ->quickReplyResource(true)   // Enable quick replies management
     ->statsWidget(true)          // Enable dashboard stats widget
     ->analyticsWidget(true)      // Enable Meta API analytics widget
