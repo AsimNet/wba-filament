@@ -67,7 +67,10 @@ class WbaPlugin implements Plugin
         if ($this->credentialsResolver !== null) {
             config(['wba.tenant.credentials_resolver' => $this->credentialsResolver]);
         }
+    }
 
+    public function boot(Panel $panel): void
+    {
         $resources = [];
         $pages = [];
         $widgets = [];
@@ -104,11 +107,6 @@ class WbaPlugin implements Plugin
             ->resources($resources)
             ->pages($pages)
             ->widgets($widgets);
-    }
-
-    public function boot(Panel $panel): void
-    {
-        // Additional initialization after registration
     }
 
     /**
