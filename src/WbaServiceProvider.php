@@ -2,6 +2,7 @@
 
 namespace Asimnet\WbaFilament;
 
+use Asimnet\WbaFilament\Console\DoctorCommand;
 use Asimnet\WbaFilament\Console\MmLiteStatusCommand;
 use Asimnet\WbaFilament\Console\SimulateActivityCommand;
 use Asimnet\WbaFilament\Http\Controllers\WebhookController;
@@ -41,6 +42,7 @@ class WbaServiceProvider extends PackageServiceProvider
             ->hasTranslations()
             ->hasViews(static::$viewNamespace)
             ->hasCommands([
+                DoctorCommand::class,
                 MmLiteStatusCommand::class,
                 SimulateActivityCommand::class,
             ])
