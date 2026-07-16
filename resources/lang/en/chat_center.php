@@ -199,4 +199,8 @@ return [
         'max_cards' => 'Maximum 10 cards allowed',
         'sent_success' => 'Carousel message sent successfully',
     ],
+
+    // Queue worker health warning
+    'queue_worker_warning_title' => "Your queue worker doesn't appear to be running.",
+    'queue_worker_warning_body' => 'Incoming WhatsApp messages are queued but not being processed. Start a worker (e.g. "php artisan queue:work") to receive messages.',
 ];

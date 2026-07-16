@@ -54,6 +54,25 @@ php artisan migrate
 php artisan vendor:publish --tag="wba-filament-config"
 ```
 
+> **يتطلب WBA Filament تشغيل معالج طوابير (Queue Worker) بشكل دائم.** تُعالج الـ webhooks الواردة والرسائل الصادرة عبر الطابور — وبدون معالج طوابير، تُستقبل الـ webhooks لكنها لا تُعالج أبداً ويبقى صندوق الوارد في مركز المحادثات فارغاً. في بيئة الإنتاج، أبقِ المعالج قيد التشغيل باستخدام [Laravel Horizon](https://laravel.com/docs/horizon) (مع Redis) أو مدير عمليات مثل systemd:
+>
+> ```ini
+> # /etc/systemd/system/queue-worker.service
+> [Unit]
+> Description=Laravel queue worker
+> After=network.target
+>
+> [Service]
+> User=www-data
+> Restart=always
+> ExecStart=/usr/bin/php /var/www/your-app/artisan queue:work --sleep=3 --tries=3
+>
+> [Install]
+> WantedBy=multi-user.target
+> ```
+>
+> فعّله عبر `systemctl enable --now queue-worker`. أما في بيئة التطوير المحلية فيكفي تشغيل `php artisan queue:work`.
+
 ## الإعدادات
 
 أضف بيانات اعتماد WhatsApp Business API إلى ملف `.env`. القائمة الكاملة:

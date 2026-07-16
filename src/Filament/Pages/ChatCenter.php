@@ -9,6 +9,7 @@ use Asimnet\WbaFilament\Models\WbaConversation;
 use Asimnet\WbaFilament\Models\WbaQuickReply;
 use Asimnet\WbaFilament\Models\WbaReaction;
 use Asimnet\WbaFilament\Services\MetaApiClient;
+use Asimnet\WbaFilament\Support\QueueHealth;
 use Asimnet\WbaFilament\Support\WbaAuthorization;
 use Asimnet\WbaFilament\WbaPlugin;
 use Filament\Notifications\Notification;
@@ -276,6 +277,15 @@ class ChatCenter extends Page
     public function getPollingInterval(): int
     {
         return config('wba.realtime.polling_interval', 5);
+    }
+
+    /**
+     * Whether the "queue worker not running" banner should be shown.
+     * Backed by a cached, never-throwing check (see QueueHealth).
+     */
+    public function isQueueWorkerStale(): bool
+    {
+        return QueueHealth::isStale();
     }
 
     /**

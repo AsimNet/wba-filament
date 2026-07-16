@@ -6,6 +6,39 @@
             gap: 1rem;
             min-height: calc(100vh - 11rem);
         }
+
+        /* Queue worker warning banner */
+        .wba-queue-warning {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+            padding: 0.75rem 1rem;
+            border-radius: 0.75rem;
+            border: 1px solid rgb(253 230 138);
+            background: rgb(255 251 235);
+            color: rgb(146 64 14);
+        }
+        .dark .wba-queue-warning {
+            border-color: rgb(146 64 14 / 0.5);
+            background: rgb(69 39 8 / 0.4);
+            color: rgb(253 230 138);
+        }
+        .wba-queue-warning-icon {
+            width: 1.25rem;
+            height: 1.25rem;
+            flex-shrink: 0;
+            margin-top: 0.125rem;
+        }
+        .wba-queue-warning-title {
+            margin: 0;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+        .wba-queue-warning-body {
+            margin: 0.125rem 0 0;
+            font-size: 0.8125rem;
+        }
         @media (min-width: 1024px) {
             .wba-chat-layout {
                 grid-template-columns: 380px minmax(0, 1fr);
@@ -2379,6 +2412,19 @@
             wire:poll.{{ $this->getPollingInterval() }}s="loadChats"
         @endif
     >
+        {{-- Queue worker health warning (shown only when pending jobs look abandoned) --}}
+        @if ($this->isQueueWorkerStale())
+            <div class="wba-queue-warning" role="alert">
+                <svg class="wba-queue-warning-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 5Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd" />
+                </svg>
+                <div>
+                    <p class="wba-queue-warning-title">{{ __('wba-filament::chat_center.queue_worker_warning_title') }}</p>
+                    <p class="wba-queue-warning-body">{{ __('wba-filament::chat_center.queue_worker_warning_body') }}</p>
+                </div>
+            </div>
+        @endif
+
         <div class="wba-chat-layout">
             {{-- Chats list --}}
             <div class="wba-chat-section">

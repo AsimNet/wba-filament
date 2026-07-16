@@ -54,6 +54,25 @@ Publish the config file:
 php artisan vendor:publish --tag="wba-filament-config"
 ```
 
+> **WBA Filament requires a running queue worker.** Incoming webhooks and outgoing messages are processed on the queue — without a worker, webhooks are accepted but never processed and the Chat Center inbox stays empty. In production, keep a worker running with [Laravel Horizon](https://laravel.com/docs/horizon) (Redis) or a process manager such as systemd:
+>
+> ```ini
+> # /etc/systemd/system/queue-worker.service
+> [Unit]
+> Description=Laravel queue worker
+> After=network.target
+>
+> [Service]
+> User=www-data
+> Restart=always
+> ExecStart=/usr/bin/php /var/www/your-app/artisan queue:work --sleep=3 --tries=3
+>
+> [Install]
+> WantedBy=multi-user.target
+> ```
+>
+> Enable it with `systemctl enable --now queue-worker`. For local development, `php artisan queue:work` is enough.
+
 ## Configuration
 
 Add your WhatsApp Business API credentials to your `.env` file. Full checklist:
