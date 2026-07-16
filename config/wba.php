@@ -273,6 +273,9 @@ return [
 
         // Who can access message history
         'view_messages' => null, // fn ($user) => $user->can('wba.view_messages')
+
+        // Who can access the Setup page
+        'access_setup' => null, // fn ($user) => $user->isAdmin()
     ],
 
     /*
