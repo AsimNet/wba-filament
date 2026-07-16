@@ -14,6 +14,7 @@ use Closure;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 use Filament\Support\Concerns\EvaluatesClosures;
+use LogicException;
 
 class WbaPlugin implements Plugin
 {
@@ -70,9 +71,54 @@ class WbaPlugin implements Plugin
         if ($this->credentialsResolver !== null) {
             config(['wba.tenant.credentials_resolver' => $this->credentialsResolver]);
         }
+
+        if ($this->panelHasId($panel)) {
+            $this->registerComponents($panel);
+
+            return;
+        }
+
+        // Panel::resources() / pages() / widgets() resolve the panel's component
+        // cache path, which requires the panel id, so calling them before ->id()
+        // throws "A panel has been registered without an `id()`.". When the plugin
+        // is registered before ->id(), defer component registration until the
+        // panel is configured — Panel::id() calls configure() immediately after
+        // the id is assigned, so the components are still registered well before
+        // Filament registers the panel's routes.
+        $dispose = null;
+
+        $dispose = Panel::configureUsing(function (Panel $configuredPanel) use ($panel, &$dispose): void {
+            if ($configuredPanel !== $panel) {
+                return;
+            }
+
+            $this->registerComponents($configuredPanel);
+
+            if ($dispose !== null) {
+                ($dispose)();
+                $dispose = null;
+            }
+        });
     }
 
-    public function boot(Panel $panel): void
+    /**
+     * Determine whether the panel has been assigned an id yet.
+     */
+    protected function panelHasId(Panel $panel): bool
+    {
+        try {
+            $panel->getId();
+
+            return true;
+        } catch (LogicException) {
+            return false;
+        }
+    }
+
+    /**
+     * Register the plugin's resources, pages and widgets on the panel.
+     */
+    protected function registerComponents(Panel $panel): void
     {
         $resources = [];
         $pages = [];
@@ -114,6 +160,11 @@ class WbaPlugin implements Plugin
             ->resources($resources)
             ->pages($pages)
             ->widgets($widgets);
+    }
+
+    public function boot(Panel $panel): void
+    {
+        // Additional initialization after registration
     }
 
     /**
