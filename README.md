@@ -91,6 +91,7 @@ WbaPlugin::make()
     ->messageResource(true)      // Enable message log resource
     ->sendMessagePage(true)      // Enable standalone send message page
     ->chatCenterPage(true)       // Enable Chat Center for viewing/replying to messages
+    ->setupPage(true)            // Enable the guided Setup page (connection checks, webhook URL, test message)
     ->quickReplyResource(true)   // Enable quick replies management
     ->statsWidget(true)          // Enable dashboard stats widget
     ->analyticsWidget(true)      // Enable Meta API analytics widget

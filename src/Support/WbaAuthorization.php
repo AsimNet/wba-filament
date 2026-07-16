@@ -47,6 +47,14 @@ class WbaAuthorization
     }
 
     /**
+     * Check if the user can access the Setup page.
+     */
+    public static function canAccessSetup(?Authenticatable $user = null): bool
+    {
+        return self::check('access_setup', $user);
+    }
+
+    /**
      * Check authorization for a specific ability.
      */
     public static function check(string $ability, ?Authenticatable $user = null): bool
