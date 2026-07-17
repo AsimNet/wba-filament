@@ -72,81 +72,106 @@ class WbaMessageResource extends Resource
 
     public static function infolist(Schema $schema): Schema
     {
-        return $schema
-            ->components([
-                Layout\Section::make(__('wba-filament::messages.sections.recipient'))
-                    ->schema([
-                        InfolistEntries\TextEntry::make('recipient_phone')
-                            ->label(__('wba-filament::messages.fields.recipient_phone'))
-                            ->copyable(),
+        // Declare custom columns: without this, resource pages force a 2-column
+        // root grid and the layout below renders at half the page width.
+        return $schema->columns(1)->components([
+            Layout\Grid::make(['default' => 1, 'lg' => 3])
+                ->schema([
+                    // ---- Main column: rendered message ----
+                    Layout\Group::make([
+                        Layout\Section::make(__('wba-filament::messages.preview.title'))
+                            ->icon('heroicon-o-device-phone-mobile')
+                            ->schema([
+                                Layout\View::make('wba-filament::components.message-preview')
+                                    ->viewData(fn ($record) => [
+                                        'message' => $record,
+                                        'showTimeline' => false,
+                                    ]),
+                            ]),
 
-                        InfolistEntries\TextEntry::make('template.name')
-                            ->label(__('wba-filament::messages.fields.template')),
-                    ])->columns(2),
+                        Layout\Section::make(__('wba-filament::messages.sections.content'))
+                            ->icon('heroicon-o-variable')
+                            ->schema([
+                                InfolistEntries\TextEntry::make('parameters')
+                                    ->label(__('wba-filament::messages.fields.parameters'))
+                                    ->formatStateUsing(fn ($state) => json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE))
+                                    ->markdown(),
+                            ])
+                            ->visible(fn (WbaMessage $record) => ! empty($record->parameters)),
+                    ])->columnSpan(['default' => 1, 'lg' => 2]),
 
-                Layout\Section::make(__('wba-filament::messages.sections.status'))
-                    ->schema([
-                        InfolistEntries\TextEntry::make('status')
-                            ->label(__('wba-filament::messages.fields.status'))
-                            ->badge()
-                            ->color(fn (MessageStatus $state): string => $state->getColor())
-                            ->icon(fn (MessageStatus $state): string => $state->getIcon()),
+                    // ---- Sidebar column: details, timeline, failure ----
+                    Layout\Group::make([
+                        Layout\Section::make(__('wba-filament::messages.sections.details'))
+                            ->icon('heroicon-o-identification')
+                            ->schema([
+                                InfolistEntries\TextEntry::make('recipient_phone')
+                                    ->label(__('wba-filament::messages.fields.recipient_phone'))
+                                    ->icon('heroicon-m-phone')
+                                    ->copyable(),
 
-                        InfolistEntries\TextEntry::make('waba_message_id')
-                            ->label(__('wba-filament::messages.fields.waba_message_id'))
-                            ->copyable()
-                            ->placeholder('-'),
-                    ])->columns(2),
+                                InfolistEntries\TextEntry::make('template.name')
+                                    ->label(__('wba-filament::messages.fields.template'))
+                                    ->icon('heroicon-m-document-text')
+                                    ->placeholder('-'),
 
-                Layout\Section::make(__('wba-filament::messages.sections.timeline'))
-                    ->schema([
-                        InfolistEntries\TextEntry::make('created_at')
-                            ->label(__('wba-filament::messages.fields.created_at'))
-                            ->dateTime(),
+                                InfolistEntries\TextEntry::make('status')
+                                    ->label(__('wba-filament::messages.fields.status'))
+                                    ->badge()
+                                    ->color(fn (MessageStatus $state): string => $state->getColor())
+                                    ->icon(fn (MessageStatus $state): string => $state->getIcon()),
 
-                        InfolistEntries\TextEntry::make('scheduled_at')
-                            ->label(__('wba-filament::messages.fields.scheduled_at'))
-                            ->dateTime()
-                            ->placeholder('-'),
+                                InfolistEntries\TextEntry::make('waba_message_id')
+                                    ->label(__('wba-filament::messages.fields.waba_message_id'))
+                                    ->copyable()
+                                    ->placeholder('-'),
+                            ]),
 
-                        InfolistEntries\TextEntry::make('sent_at')
-                            ->label(__('wba-filament::messages.fields.sent_at'))
-                            ->dateTime()
-                            ->placeholder('-'),
+                        Layout\Section::make(__('wba-filament::messages.sections.timeline'))
+                            ->icon('heroicon-o-clock')
+                            ->schema([
+                                InfolistEntries\TextEntry::make('created_at')
+                                    ->label(__('wba-filament::messages.fields.created_at'))
+                                    ->dateTime(),
 
-                        InfolistEntries\TextEntry::make('delivered_at')
-                            ->label(__('wba-filament::messages.fields.delivered_at'))
-                            ->dateTime()
-                            ->placeholder('-'),
+                                InfolistEntries\TextEntry::make('scheduled_at')
+                                    ->label(__('wba-filament::messages.fields.scheduled_at'))
+                                    ->dateTime()
+                                    ->placeholder('-'),
 
-                        InfolistEntries\TextEntry::make('read_at')
-                            ->label(__('wba-filament::messages.fields.read_at'))
-                            ->dateTime()
-                            ->placeholder('-'),
+                                InfolistEntries\TextEntry::make('sent_at')
+                                    ->label(__('wba-filament::messages.fields.sent_at'))
+                                    ->dateTime()
+                                    ->placeholder('-'),
 
-                        InfolistEntries\TextEntry::make('failed_at')
-                            ->label(__('wba-filament::messages.fields.failed_at'))
-                            ->dateTime()
-                            ->placeholder('-'),
-                    ])->columns(3),
+                                InfolistEntries\TextEntry::make('delivered_at')
+                                    ->label(__('wba-filament::messages.fields.delivered_at'))
+                                    ->dateTime()
+                                    ->placeholder('-'),
 
-                Layout\Section::make(__('wba-filament::messages.sections.content'))
-                    ->schema([
-                        InfolistEntries\TextEntry::make('parameters')
-                            ->label(__('wba-filament::messages.fields.parameters'))
-                            ->formatStateUsing(fn ($state) => json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE))
-                            ->markdown(),
-                    ])
-                    ->visible(fn (WbaMessage $record) => ! empty($record->parameters)),
+                                InfolistEntries\TextEntry::make('read_at')
+                                    ->label(__('wba-filament::messages.fields.read_at'))
+                                    ->dateTime()
+                                    ->placeholder('-'),
 
-                Layout\Section::make(__('wba-filament::messages.fields.failure_reason'))
-                    ->schema([
-                        InfolistEntries\TextEntry::make('metadata.failure_reason')
-                            ->label(__('wba-filament::messages.fields.failure_reason'))
-                            ->placeholder('-'),
-                    ])
-                    ->visible(fn (WbaMessage $record) => $record->status === MessageStatus::Failed),
-            ]);
+                                InfolistEntries\TextEntry::make('failed_at')
+                                    ->label(__('wba-filament::messages.fields.failed_at'))
+                                    ->dateTime()
+                                    ->placeholder('-'),
+                            ]),
+
+                        Layout\Section::make(__('wba-filament::messages.fields.failure_reason'))
+                            ->icon('heroicon-o-exclamation-triangle')
+                            ->schema([
+                                InfolistEntries\TextEntry::make('metadata.failure_reason')
+                                    ->label(__('wba-filament::messages.fields.failure_reason'))
+                                    ->color('danger')
+                                    ->placeholder('-'),
+                            ])
+                            ->visible(fn (WbaMessage $record) => $record->status === MessageStatus::Failed),
+                    ])->columnSpan(['default' => 1, 'lg' => 1]),
+                ]),
+        ]);
     }
 
     public static function table(Table $table): Table

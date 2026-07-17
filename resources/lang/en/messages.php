@@ -21,6 +21,7 @@ return [
         'status' => 'Status',
         'timeline' => 'Timeline',
         'metadata' => 'Metadata',
+        'details' => 'Details',
     ],
 
     /*

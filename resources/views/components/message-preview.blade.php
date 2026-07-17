@@ -1,4 +1,4 @@
-@props(['message'])
+@props(['message', 'showTimeline' => true])
 
 <div class="wba-message-preview">
     <div class="wba-message-container">
@@ -62,7 +62,7 @@
         </div>
 
         {{-- Timeline --}}
-        @if($message->sent_at || $message->delivered_at || $message->read_at || $message->failed_at)
+        @if($showTimeline && ($message->sent_at || $message->delivered_at || $message->read_at || $message->failed_at))
             <div class="wba-timeline">
                 <h4 class="wba-timeline-title">{{ __('wba-filament::messages.sections.timeline') }}</h4>
                 <div class="wba-timeline-items">
