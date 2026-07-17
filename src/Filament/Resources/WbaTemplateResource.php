@@ -68,215 +68,265 @@ class WbaTemplateResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Layout\Section::make(__('wba-filament::templates.sections.basic_info'))
+            Layout\Grid::make(['default' => 1, 'lg' => 3])
                 ->schema([
-                    FormInputs\TextInput::make('name')
-                        ->label(__('wba-filament::templates.fields.name'))
-                        ->required()
-                        ->maxLength(255),
+                    // ---- Main editor column ----
+                    Layout\Group::make([
+                        FormInputs\TextInput::make('name')
+                            ->label(__('wba-filament::templates.fields.name'))
+                            ->required()
+                            ->maxLength(255)
+                            ->placeholder(__('wba-filament::templates.fields.name_placeholder'))
+                            ->extraInputAttributes(['class' => 'text-lg font-semibold'])
+                            ->columnSpanFull(),
 
-                    FormInputs\TextInput::make('meta_template_name')
-                        ->label(__('wba-filament::templates.fields.meta_template_name'))
-                        ->required()
-                        ->regex('/^[a-z][a-z0-9_]*$/')
-                        ->helperText(__('wba-filament::templates.fields.meta_template_name_help'))
-                        ->placeholder('event_invitation'),
+                        Layout\Tabs::make('template_editor')
+                            ->tabs([
+                                Layout\Tabs\Tab::make(__('wba-filament::templates.sections.template_content'))
+                                    ->icon('heroicon-o-document-text')
+                                    ->schema(static::getContentComponents()),
 
-                    FormInputs\Select::make('language')
-                        ->label(__('wba-filament::templates.fields.language'))
-                        ->options([
-                            'ar' => __('wba-filament::wba.languages.ar'),
-                            'en' => __('wba-filament::wba.languages.en'),
-                        ])
-                        ->default('ar')
-                        ->required(),
+                                Layout\Tabs\Tab::make(__('wba-filament::templates.sections.parameters'))
+                                    ->icon('heroicon-o-variable')
+                                    ->schema(static::getParameterComponents()),
 
-                    FormInputs\Select::make('category')
-                        ->label(__('wba-filament::templates.fields.category'))
-                        ->options(TemplateCategory::class)
-                        ->required(),
+                                Layout\Tabs\Tab::make(__('wba-filament::templates.sections.example_data'))
+                                    ->icon('heroicon-o-beaker')
+                                    ->schema([
+                                        FormInputs\KeyValue::make('example_data')
+                                            ->label(__('wba-filament::templates.fields.example_data'))
+                                            ->keyLabel(__('wba-filament::templates.fields.variable'))
+                                            ->valueLabel(__('wba-filament::templates.fields.sample_value'))
+                                            ->addActionLabel(__('wba-filament::wba.actions.create')),
+                                    ]),
+                            ])
+                            ->persistTabInQueryString()
+                            ->columnSpanFull(),
+                    ])->columnSpan(['default' => 1, 'lg' => 2]),
 
-                    FormInputs\Select::make('parameter_format')
-                        ->label(__('wba-filament::templates.fields.parameter_format'))
-                        ->options([
-                            'POSITIONAL' => __('wba-filament::templates.fields.parameter_format_positional'),
-                            'NAMED' => __('wba-filament::templates.fields.parameter_format_named'),
-                        ])
-                        ->default('POSITIONAL')
-                        ->helperText(__('wba-filament::templates.fields.parameter_format_help'))
-                        ->live()
-                        ->afterStateUpdated(fn ($state, $set, $get) => static::syncParametersFromText($set, $get)),
+                    // ---- Sidebar column ----
+                    Layout\Group::make([
+                        Layout\Section::make(__('wba-filament::templates.sections.settings'))
+                            ->icon('heroicon-o-cog-6-tooth')
+                            ->schema([
+                                FormInputs\TextInput::make('meta_template_name')
+                                    ->label(__('wba-filament::templates.fields.meta_template_name'))
+                                    ->required()
+                                    ->regex('/^[a-z][a-z0-9_]*$/')
+                                    ->helperText(__('wba-filament::templates.fields.meta_template_name_help'))
+                                    ->placeholder('event_invitation'),
 
-                    FormInputs\Select::make('status')
-                        ->label(__('wba-filament::templates.fields.status'))
-                        ->options([
-                            'APPROVED' => __('wba-filament::wba.template_status.approved'),
-                            'PENDING' => __('wba-filament::wba.template_status.pending'),
-                            'REJECTED' => __('wba-filament::wba.template_status.rejected'),
-                        ])
-                        ->default('PENDING')
-                        ->required()
-                        ->hiddenOn('create'),
+                                FormInputs\Select::make('language')
+                                    ->label(__('wba-filament::templates.fields.language'))
+                                    ->options([
+                                        'ar' => __('wba-filament::wba.languages.ar'),
+                                        'en' => __('wba-filament::wba.languages.en'),
+                                    ])
+                                    ->default('ar')
+                                    ->required(),
 
-                    FormInputs\Toggle::make('is_active')
-                        ->label(__('wba-filament::templates.fields.is_active'))
-                        ->default(false)
-                        ->hiddenOn('create'),
-                ])->columns(2),
+                                FormInputs\Select::make('category')
+                                    ->label(__('wba-filament::templates.fields.category'))
+                                    ->options(TemplateCategory::class)
+                                    ->required(),
 
-            Layout\Section::make(__('wba-filament::templates.sections.template_content'))
-                ->schema([
-                    // Header Section
-                    FormInputs\Select::make('header_format')
-                        ->label(__('wba-filament::templates.fields.header_format'))
-                        ->options([
-                            '' => __('wba-filament::templates.fields.no_header'),
-                            'TEXT' => __('wba-filament::templates.fields.header_text'),
-                            'IMAGE' => __('wba-filament::templates.fields.header_image'),
-                            'VIDEO' => __('wba-filament::templates.fields.header_video'),
-                            'DOCUMENT' => __('wba-filament::templates.fields.header_document'),
-                        ])
-                        ->default('')
-                        ->live()
-                        ->columnSpanFull(),
+                                FormInputs\Select::make('parameter_format')
+                                    ->label(__('wba-filament::templates.fields.parameter_format'))
+                                    ->options([
+                                        'POSITIONAL' => __('wba-filament::templates.fields.parameter_format_positional'),
+                                        'NAMED' => __('wba-filament::templates.fields.parameter_format_named'),
+                                    ])
+                                    ->default('POSITIONAL')
+                                    ->helperText(__('wba-filament::templates.fields.parameter_format_help'))
+                                    ->live()
+                                    ->afterStateUpdated(fn ($state, $set, $get) => static::syncParametersFromText($set, $get)),
 
-                    FormInputs\TextInput::make('header_text')
-                        ->label(__('wba-filament::templates.fields.header_text_content'))
-                        ->helperText(__('wba-filament::templates.fields.header_text_help'))
-                        ->visible(fn ($get) => $get('header_format') === 'TEXT')
-                        ->live(onBlur: true)
-                        ->afterStateUpdated(fn ($state, $set, $get) => static::syncParametersFromText($set, $get))
-                        ->columnSpanFull(),
+                                FormInputs\Select::make('status')
+                                    ->label(__('wba-filament::templates.fields.status'))
+                                    ->options([
+                                        'APPROVED' => __('wba-filament::wba.template_status.approved'),
+                                        'PENDING' => __('wba-filament::wba.template_status.pending'),
+                                        'REJECTED' => __('wba-filament::wba.template_status.rejected'),
+                                    ])
+                                    ->default('PENDING')
+                                    ->required()
+                                    ->hiddenOn('create'),
 
-                    // Body Section (Required)
-                    FormInputs\Textarea::make('body_text')
-                        ->label(__('wba-filament::templates.fields.body'))
-                        ->helperText(__('wba-filament::templates.fields.body_help'))
-                        ->required()
-                        ->rows(4)
-                        ->placeholder('مرحباً {{1}}، شكراً لتسجيلك في {{2}}.')
-                        ->live(onBlur: true)
-                        ->afterStateUpdated(fn ($state, $set, $get) => static::syncParametersFromText($set, $get))
-                        ->columnSpanFull(),
+                                FormInputs\Toggle::make('is_active')
+                                    ->label(__('wba-filament::templates.fields.is_active'))
+                                    ->default(false)
+                                    ->hiddenOn('create'),
+                            ]),
 
-                    // Footer Section
-                    FormInputs\TextInput::make('footer_text')
-                        ->label(__('wba-filament::templates.fields.footer'))
-                        ->helperText(__('wba-filament::templates.fields.footer_help'))
-                        ->maxLength(60)
-                        ->columnSpanFull(),
-
-                    // Buttons Section
-                    FormInputs\Repeater::make('template_buttons')
-                        ->label(__('wba-filament::templates.fields.buttons'))
-                        ->schema([
-                            FormInputs\Select::make('type')
-                                ->label(__('wba-filament::templates.fields.button_type'))
-                                ->options([
-                                    'QUICK_REPLY' => __('wba-filament::templates.fields.button_quick_reply'),
-                                    'URL' => __('wba-filament::templates.fields.button_url'),
-                                    'PHONE_NUMBER' => __('wba-filament::templates.fields.button_phone'),
-                                ])
-                                ->required()
-                                ->live(),
-
-                            FormInputs\TextInput::make('text')
-                                ->label(__('wba-filament::templates.fields.button_text'))
-                                ->required()
-                                ->maxLength(25),
-
-                            FormInputs\TextInput::make('url')
-                                ->label(__('wba-filament::templates.fields.button_url_value'))
-                                ->url()
-                                ->visible(fn ($get) => $get('type') === 'URL'),
-
-                            FormInputs\TextInput::make('phone_number')
-                                ->label(__('wba-filament::templates.fields.button_phone_value'))
-                                ->tel()
-                                ->visible(fn ($get) => $get('type') === 'PHONE_NUMBER'),
-                        ])
-                        ->columns(2)
-                        ->defaultItems(0)
-                        ->maxItems(3)
-                        ->addActionLabel(__('wba-filament::templates.actions.add_button'))
-                        ->collapsible()
-                        ->columnSpanFull(),
-                ])
-                ->description(__('wba-filament::templates.sections.template_content_description')),
-
-            Layout\Section::make(__('wba-filament::templates.sections.parameters'))
-                ->schema([
-                    FormInputs\Placeholder::make('parameters_info')
-                        ->content(__('wba-filament::templates.fields.parameters_auto_info'))
-                        ->columnSpanFull(),
-
-                    FormInputs\Repeater::make('parameters')
-                        ->label(__('wba-filament::templates.fields.parameters'))
-                        ->schema([
-                            FormInputs\TextInput::make('placeholder')
-                                ->label(__('wba-filament::templates.fields.placeholder'))
-                                ->disabled()
-                                ->dehydrated(),
-
-                            FormInputs\TextInput::make('name')
-                                ->label(__('wba-filament::templates.fields.parameter_name'))
-                                ->helperText(__('wba-filament::templates.fields.parameter_name_help'))
-                                ->required(),
-
-                            FormInputs\TextInput::make('label')
-                                ->label(__('wba-filament::templates.fields.parameter_label'))
-                                ->helperText(__('wba-filament::templates.fields.parameter_label_help')),
-
-                            FormInputs\Select::make('source')
-                                ->label(__('wba-filament::templates.fields.parameter_source'))
-                                ->options([
-                                    'dynamic' => __('wba-filament::templates.parameter_source.dynamic'),
-                                    'fixed' => __('wba-filament::templates.parameter_source.fixed'),
-                                ])
-                                ->default('dynamic')
-                                ->live()
-                                ->helperText(__('wba-filament::templates.fields.parameter_source_help')),
-
-                            // Shows when source = 'fixed'
-                            FormInputs\TextInput::make('fixed_value')
-                                ->label(__('wba-filament::templates.fields.fixed_value'))
-                                ->helperText(__('wba-filament::templates.fields.fixed_value_help'))
-                                ->visible(fn ($get) => $get('source') === 'fixed'),
-
-                            // Shows when source = 'dynamic'
-                            FormInputs\TextInput::make('model_attribute')
-                                ->label(__('wba-filament::templates.fields.model_attribute'))
-                                ->helperText(__('wba-filament::templates.fields.model_attribute_help'))
-                                ->visible(fn ($get) => ($get('source') ?? 'dynamic') === 'dynamic'),
-
-                            FormInputs\TextInput::make('default_value')
-                                ->label(__('wba-filament::templates.fields.default_value'))
-                                ->visible(fn ($get) => ($get('source') ?? 'dynamic') === 'dynamic'),
-
-                            FormInputs\Select::make('transformer')
-                                ->label(__('wba-filament::templates.fields.transformer'))
-                                ->options(\Asimnet\WbaFilament\Enums\ParameterTransformer::options())
-                                ->searchable()
-                                ->helperText(__('wba-filament::templates.fields.transformer_help')),
-                        ])
-                        ->columns(2)
-                        ->defaultItems(0)
-                        ->reorderable(false)
-                        ->addable(false)
-                        ->deletable(false)
-                        ->collapsible(),
-                ])
-                ->description(__('wba-filament::templates.sections.parameters_description')),
-
-            Layout\Section::make(__('wba-filament::templates.sections.example_data'))
-                ->schema([
-                    FormInputs\KeyValue::make('example_data')
-                        ->label(__('wba-filament::templates.fields.example_data'))
-                        ->keyLabel(__('wba-filament::templates.fields.variable'))
-                        ->valueLabel(__('wba-filament::templates.fields.sample_value'))
-                        ->addActionLabel(__('wba-filament::wba.actions.create')),
-                ])->collapsed(),
+                        Layout\Section::make(__('wba-filament::templates.sections.live_preview'))
+                            ->icon('heroicon-o-device-phone-mobile')
+                            ->schema([
+                                Layout\View::make('wba-filament::components.template-form-preview')
+                                    ->viewData(fn ($get) => [
+                                        'headerFormat' => $get('header_format'),
+                                        'headerText' => $get('header_text'),
+                                        'bodyText' => $get('body_text'),
+                                        'footerText' => $get('footer_text'),
+                                        'buttons' => $get('template_buttons'),
+                                    ]),
+                            ]),
+                    ])->columnSpan(['default' => 1, 'lg' => 1]),
+                ]),
         ]);
+    }
+
+    /**
+     * Components for the template content editor tab.
+     *
+     * @return array<\Filament\Schemas\Components\Component|\Filament\Forms\Components\Field>
+     */
+    protected static function getContentComponents(): array
+    {
+        return [
+            FormInputs\Select::make('header_format')
+                ->label(__('wba-filament::templates.fields.header_format'))
+                ->options([
+                    '' => __('wba-filament::templates.fields.no_header'),
+                    'TEXT' => __('wba-filament::templates.fields.header_text'),
+                    'IMAGE' => __('wba-filament::templates.fields.header_image'),
+                    'VIDEO' => __('wba-filament::templates.fields.header_video'),
+                    'DOCUMENT' => __('wba-filament::templates.fields.header_document'),
+                ])
+                ->default('')
+                ->live()
+                ->columnSpanFull(),
+
+            FormInputs\TextInput::make('header_text')
+                ->label(__('wba-filament::templates.fields.header_text_content'))
+                ->helperText(__('wba-filament::templates.fields.header_text_help'))
+                ->visible(fn ($get) => $get('header_format') === 'TEXT')
+                ->live(onBlur: true)
+                ->afterStateUpdated(fn ($state, $set, $get) => static::syncParametersFromText($set, $get))
+                ->columnSpanFull(),
+
+            FormInputs\Textarea::make('body_text')
+                ->label(__('wba-filament::templates.fields.body'))
+                ->helperText(__('wba-filament::templates.fields.body_help'))
+                ->required()
+                ->rows(5)
+                ->placeholder('مرحباً {{1}}، شكراً لتسجيلك في {{2}}.')
+                ->live(onBlur: true)
+                ->afterStateUpdated(fn ($state, $set, $get) => static::syncParametersFromText($set, $get))
+                ->columnSpanFull(),
+
+            FormInputs\TextInput::make('footer_text')
+                ->label(__('wba-filament::templates.fields.footer'))
+                ->helperText(__('wba-filament::templates.fields.footer_help'))
+                ->maxLength(60)
+                ->live(onBlur: true)
+                ->columnSpanFull(),
+
+            FormInputs\Repeater::make('template_buttons')
+                ->label(__('wba-filament::templates.fields.buttons'))
+                ->schema([
+                    FormInputs\Select::make('type')
+                        ->label(__('wba-filament::templates.fields.button_type'))
+                        ->options([
+                            'QUICK_REPLY' => __('wba-filament::templates.fields.button_quick_reply'),
+                            'URL' => __('wba-filament::templates.fields.button_url'),
+                            'PHONE_NUMBER' => __('wba-filament::templates.fields.button_phone'),
+                        ])
+                        ->required()
+                        ->live(),
+
+                    FormInputs\TextInput::make('text')
+                        ->label(__('wba-filament::templates.fields.button_text'))
+                        ->required()
+                        ->maxLength(25)
+                        ->live(onBlur: true),
+
+                    FormInputs\TextInput::make('url')
+                        ->label(__('wba-filament::templates.fields.button_url_value'))
+                        ->url()
+                        ->visible(fn ($get) => $get('type') === 'URL'),
+
+                    FormInputs\TextInput::make('phone_number')
+                        ->label(__('wba-filament::templates.fields.button_phone_value'))
+                        ->tel()
+                        ->visible(fn ($get) => $get('type') === 'PHONE_NUMBER'),
+                ])
+                ->columns(2)
+                ->defaultItems(0)
+                ->maxItems(3)
+                ->addActionLabel(__('wba-filament::templates.actions.add_button'))
+                ->collapsible()
+                ->columnSpanFull(),
+        ];
+    }
+
+    /**
+     * Components for the template parameters tab.
+     *
+     * @return array<\Filament\Schemas\Components\Component|\Filament\Forms\Components\Field>
+     */
+    protected static function getParameterComponents(): array
+    {
+        return [
+            FormInputs\Placeholder::make('parameters_info')
+                ->content(__('wba-filament::templates.fields.parameters_auto_info'))
+                ->columnSpanFull(),
+
+            FormInputs\Repeater::make('parameters')
+                ->label(__('wba-filament::templates.fields.parameters'))
+                ->schema([
+                    FormInputs\TextInput::make('placeholder')
+                        ->label(__('wba-filament::templates.fields.placeholder'))
+                        ->disabled()
+                        ->dehydrated(),
+
+                    FormInputs\TextInput::make('name')
+                        ->label(__('wba-filament::templates.fields.parameter_name'))
+                        ->helperText(__('wba-filament::templates.fields.parameter_name_help'))
+                        ->required(),
+
+                    FormInputs\TextInput::make('label')
+                        ->label(__('wba-filament::templates.fields.parameter_label'))
+                        ->helperText(__('wba-filament::templates.fields.parameter_label_help')),
+
+                    FormInputs\Select::make('source')
+                        ->label(__('wba-filament::templates.fields.parameter_source'))
+                        ->options([
+                            'dynamic' => __('wba-filament::templates.parameter_source.dynamic'),
+                            'fixed' => __('wba-filament::templates.parameter_source.fixed'),
+                        ])
+                        ->default('dynamic')
+                        ->live()
+                        ->helperText(__('wba-filament::templates.fields.parameter_source_help')),
+
+                    // Shows when source = 'fixed'
+                    FormInputs\TextInput::make('fixed_value')
+                        ->label(__('wba-filament::templates.fields.fixed_value'))
+                        ->helperText(__('wba-filament::templates.fields.fixed_value_help'))
+                        ->visible(fn ($get) => $get('source') === 'fixed'),
+
+                    // Shows when source = 'dynamic'
+                    FormInputs\TextInput::make('model_attribute')
+                        ->label(__('wba-filament::templates.fields.model_attribute'))
+                        ->helperText(__('wba-filament::templates.fields.model_attribute_help'))
+                        ->visible(fn ($get) => ($get('source') ?? 'dynamic') === 'dynamic'),
+
+                    FormInputs\TextInput::make('default_value')
+                        ->label(__('wba-filament::templates.fields.default_value'))
+                        ->visible(fn ($get) => ($get('source') ?? 'dynamic') === 'dynamic'),
+
+                    FormInputs\Select::make('transformer')
+                        ->label(__('wba-filament::templates.fields.transformer'))
+                        ->options(\Asimnet\WbaFilament\Enums\ParameterTransformer::options())
+                        ->searchable()
+                        ->helperText(__('wba-filament::templates.fields.transformer_help')),
+                ])
+                ->columns(2)
+                ->defaultItems(0)
+                ->reorderable(false)
+                ->addable(false)
+                ->deletable(false)
+                ->collapsible(),
+        ];
     }
 
     /**

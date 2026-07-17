@@ -17,6 +17,18 @@ return [
     */
     'sections' => [
         'basic_info' => 'Quick Reply Information',
+        'content' => 'Content',
+        'settings' => 'Settings',
+        'live_preview' => 'Live Preview',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Preview
+    |--------------------------------------------------------------------------
+    */
+    'preview' => [
+        'empty_hint' => 'Start typing to see a live preview.',
     ],
 
     /*
