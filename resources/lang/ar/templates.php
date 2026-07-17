@@ -24,6 +24,8 @@ return [
         'example_data' => 'بيانات المثال',
         'meta_info' => 'معلومات Meta',
         'usage_stats' => 'إحصائيات الاستخدام',
+        'settings' => 'الإعدادات',
+        'live_preview' => 'معاينة مباشرة',
     ],
 
     /*
@@ -33,6 +35,7 @@ return [
     */
     'fields' => [
         'name' => 'اسم القالب',
+        'name_placeholder' => 'مثال: دعوة لحضور فعالية',
         'meta_template_name' => 'اسم قالب Meta',
         'meta_template_name_help' => 'أحرف إنجليزية صغيرة وأرقام وشرطة سفلية فقط (مثال: event_invitation)',
         'language' => 'اللغة',
@@ -162,6 +165,7 @@ return [
         'footer' => 'التذييل',
         'buttons' => 'الأزرار',
         'no_content' => 'لا يوجد محتوى للمعاينة',
+        'empty_hint' => 'ابدأ بكتابة نص الرسالة لعرض معاينة مباشرة.',
     ],
 
     /*

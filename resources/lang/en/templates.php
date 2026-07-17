@@ -13,9 +13,12 @@ return [
         'example_data' => 'Example Data',
         'meta_info' => 'Meta Information',
         'usage_stats' => 'Usage Statistics',
+        'settings' => 'Settings',
+        'live_preview' => 'Live Preview',
     ],
     'fields' => [
         'name' => 'Template Name',
+        'name_placeholder' => 'e.g., Event Invitation',
         'meta_template_name' => 'Meta Template Name',
         'meta_template_name_help' => 'The template name as defined in Meta Business Manager',
         'language' => 'Language',
@@ -108,6 +111,7 @@ return [
         'footer' => 'Footer',
         'buttons' => 'Buttons',
         'no_content' => 'No content to preview',
+        'empty_hint' => 'Start typing the message body to see a live preview.',
     ],
     'messages' => [
         'sync_started' => 'Sync started...',

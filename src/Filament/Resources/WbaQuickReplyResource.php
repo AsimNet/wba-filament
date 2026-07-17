@@ -64,36 +64,63 @@ class WbaQuickReplyResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Layout\Section::make(__('wba-filament::quick_replies.sections.basic_info'))
+            Layout\Grid::make(['default' => 1, 'lg' => 3])
                 ->schema([
-                    FormInputs\TextInput::make('title')
-                        ->label(__('wba-filament::quick_replies.fields.title'))
-                        ->required()
-                        ->maxLength(255)
-                        ->placeholder(__('wba-filament::quick_replies.fields.title_placeholder')),
+                    // ---- Main editor column ----
+                    Layout\Group::make([
+                        Layout\Section::make(__('wba-filament::quick_replies.sections.content'))
+                            ->icon('heroicon-o-pencil-square')
+                            ->schema([
+                                FormInputs\TextInput::make('title')
+                                    ->label(__('wba-filament::quick_replies.fields.title'))
+                                    ->required()
+                                    ->maxLength(255)
+                                    ->placeholder(__('wba-filament::quick_replies.fields.title_placeholder'))
+                                    ->extraInputAttributes(['class' => 'text-lg font-semibold'])
+                                    ->live(onBlur: true),
 
-                    FormInputs\Textarea::make('content')
-                        ->label(__('wba-filament::quick_replies.fields.content'))
-                        ->required()
-                        ->rows(4)
-                        ->maxLength(4096)
-                        ->placeholder(__('wba-filament::quick_replies.fields.content_placeholder'))
-                        ->helperText(__('wba-filament::quick_replies.fields.content_help')),
+                                FormInputs\Textarea::make('content')
+                                    ->label(__('wba-filament::quick_replies.fields.content'))
+                                    ->required()
+                                    ->rows(8)
+                                    ->maxLength(4096)
+                                    ->placeholder(__('wba-filament::quick_replies.fields.content_placeholder'))
+                                    ->helperText(__('wba-filament::quick_replies.fields.content_help'))
+                                    ->live(onBlur: true),
+                            ]),
+                    ])->columnSpan(['default' => 1, 'lg' => 2]),
 
-                    FormInputs\Toggle::make('is_shared')
-                        ->label(__('wba-filament::quick_replies.fields.is_shared'))
-                        ->helperText(__('wba-filament::quick_replies.fields.is_shared_help'))
-                        ->default(false),
+                    // ---- Sidebar column ----
+                    Layout\Group::make([
+                        Layout\Section::make(__('wba-filament::quick_replies.sections.settings'))
+                            ->icon('heroicon-o-cog-6-tooth')
+                            ->schema([
+                                FormInputs\Toggle::make('is_shared')
+                                    ->label(__('wba-filament::quick_replies.fields.is_shared'))
+                                    ->helperText(__('wba-filament::quick_replies.fields.is_shared_help'))
+                                    ->default(false),
 
-                    FormInputs\TextInput::make('sort_order')
-                        ->label(__('wba-filament::quick_replies.fields.sort_order'))
-                        ->numeric()
-                        ->default(0)
-                        ->minValue(0),
+                                FormInputs\TextInput::make('sort_order')
+                                    ->label(__('wba-filament::quick_replies.fields.sort_order'))
+                                    ->numeric()
+                                    ->default(0)
+                                    ->minValue(0),
 
-                    FormInputs\Hidden::make('user_id')
-                        ->default(fn () => auth()->id()),
-                ])->columns(1),
+                                FormInputs\Hidden::make('user_id')
+                                    ->default(fn () => auth()->id()),
+                            ]),
+
+                        Layout\Section::make(__('wba-filament::quick_replies.sections.live_preview'))
+                            ->icon('heroicon-o-device-phone-mobile')
+                            ->schema([
+                                Layout\View::make('wba-filament::components.quick-reply-form-preview')
+                                    ->viewData(fn ($get) => [
+                                        'title' => $get('title'),
+                                        'content' => $get('content'),
+                                    ]),
+                            ]),
+                    ])->columnSpan(['default' => 1, 'lg' => 1]),
+                ]),
         ]);
     }
 
