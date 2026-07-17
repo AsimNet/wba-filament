@@ -32,7 +32,7 @@
         <div class="wba-fp-chat">
             @if(filled($content))
                 <div class="wba-fp-bubble">
-                    <div class="wba-fp-body">{!! $wbaFormat($content) !!}</div>
+                    <div class="wba-fp-body" dir="auto">{!! $wbaFormat($content) !!}</div>
                     <div class="wba-fp-time">{{ now()->format('H:i') }}</div>
                 </div>
             @else
@@ -49,6 +49,8 @@
 
 <style>
     .wba-fp-phone {
+        max-width: 340px;
+        margin-inline: auto;
         border-radius: 14px;
         overflow: hidden;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
@@ -75,9 +77,11 @@
     .wba-fp-bubble {
         background-color: #dcf8c6;
         border-radius: 8px;
-        border-top-right-radius: 0;
+        border-start-end-radius: 0;
         padding: 8px 10px 6px;
         max-width: 92%;
+        width: fit-content;
+        min-width: 60%;
         margin-inline-start: auto;
         box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
     }
