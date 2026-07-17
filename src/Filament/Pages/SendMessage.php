@@ -28,8 +28,6 @@ class SendMessage extends Page implements HasForms
 
     public ?array $data = [];
 
-    public ?string $preview = null;
-
     public static function shouldRegisterNavigation(): bool
     {
         return WbaPlugin::get()->isAuthorized() && MetaApiClient::hasValidConnection();
@@ -69,147 +67,162 @@ class SendMessage extends Page implements HasForms
     {
         return $schema
             ->components([
-                Layout\Section::make(__('wba-filament::send_message.sections.recipient'))
+                Layout\Grid::make(['default' => 1, 'lg' => 3])
                     ->schema([
-                        FormInputs\TextInput::make('phone')
-                            ->label(__('wba-filament::send_message.fields.phone'))
-                            ->tel()
-                            ->required()
-                            ->placeholder(__('wba-filament::send_message.fields.phone_placeholder'))
-                            ->helperText(__('wba-filament::send_message.fields.phone_help')),
+                        // ---- Main editor column ----
+                        Layout\Group::make([
+                            Layout\Section::make(__('wba-filament::send_message.sections.recipient'))
+                                ->icon('heroicon-o-user')
+                                ->schema([
+                                    FormInputs\TextInput::make('phone')
+                                        ->label(__('wba-filament::send_message.fields.phone'))
+                                        ->tel()
+                                        ->required()
+                                        ->placeholder(__('wba-filament::send_message.fields.phone_placeholder'))
+                                        ->helperText(__('wba-filament::send_message.fields.phone_help')),
+                                ]),
+
+                            Layout\Section::make(__('wba-filament::send_message.sections.template'))
+                                ->icon('heroicon-o-document-text')
+                                ->schema([
+                                    FormInputs\Select::make('template_id')
+                                        ->label(__('wba-filament::send_message.fields.template'))
+                                        ->options(function () {
+                                            return WbaTemplate::active()
+                                                ->approved()
+                                                ->get()
+                                                ->mapWithKeys(fn (WbaTemplate $template) => [
+                                                    $template->id => "{$template->name} ({$template->language})",
+                                                ]);
+                                        })
+                                        ->searchable()
+                                        ->required()
+                                        ->live(),
+
+                                    FormInputs\TextInput::make('image_url')
+                                        ->label(__('wba-filament::send_message.fields.image_url'))
+                                        ->url()
+                                        ->placeholder(__('wba-filament::send_message.fields.image_url_placeholder'))
+                                        ->helperText(__('wba-filament::send_message.fields.image_url_help'))
+                                        ->visible(fn (Get $get) => $get('template_id') && WbaTemplate::find($get('template_id'))?->hasImageHeader())
+                                        ->required(fn (Get $get) => $get('template_id') && WbaTemplate::find($get('template_id'))?->hasImageHeader()),
+                                ]),
+
+                            Layout\Section::make(__('wba-filament::send_message.sections.parameters'))
+                                ->icon('heroicon-o-variable')
+                                ->schema(function (Get $get): array {
+                                    $template = WbaTemplate::find($get('template_id'));
+                                    if (! $template || empty($template->parameters)) {
+                                        return [];
+                                    }
+
+                                    return collect($template->parameters)
+                                        ->map(fn (array $param, int $index) => FormInputs\TextInput::make("parameters.{$index}")
+                                            ->label($param['label'] ?? $param['name'] ?? 'Parameter '.($index + 1))
+                                            ->placeholder($param['placeholder'] ?? '')
+                                            ->default($param['default_value'] ?? '')
+                                            ->live(onBlur: true)
+                                        )
+                                        ->toArray();
+                                })
+                                ->visible(fn (Get $get) => $get('template_id') && ! empty(WbaTemplate::find($get('template_id'))?->parameters)),
+
+                            Layout\Section::make(__('wba-filament::send_message.sections.scheduling'))
+                                ->icon('heroicon-o-clock')
+                                ->schema([
+                                    FormInputs\Toggle::make('schedule')
+                                        ->label(__('wba-filament::send_message.fields.schedule'))
+                                        ->live(),
+
+                                    FormInputs\DateTimePicker::make('scheduled_at')
+                                        ->label(__('wba-filament::send_message.fields.scheduled_at'))
+                                        ->minDate(now())
+                                        ->visible(fn (Get $get) => $get('schedule'))
+                                        ->helperText(__('wba-filament::send_message.info.scheduling_help')),
+
+                                    FormInputs\Placeholder::make('cancellation_info')
+                                        ->hiddenLabel()
+                                        ->content(new HtmlString(
+                                            '<div class="wba-inline-note">'.
+                                            '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" /></svg>'.
+                                            '<span>'.
+                                            __('wba-filament::send_message.info.cancellation_info', [
+                                                'minutes' => WbaPlugin::get()->getCancellationWindowMinutes(),
+                                            ]).
+                                            '</span>'.
+                                            '</div>'
+                                        )),
+                                ]),
+                        ])->columnSpan(['default' => 1, 'lg' => 2]),
+
+                        // ---- Sidebar column: live preview ----
+                        Layout\Group::make([
+                            Layout\Section::make(__('wba-filament::send_message.sections.preview'))
+                                ->icon('heroicon-o-device-phone-mobile')
+                                ->schema([
+                                    Layout\View::make('wba-filament::components.template-form-preview')
+                                        ->viewData(fn (Get $get) => [
+                                            ...$this->buildPreviewData(
+                                                WbaTemplate::find($get('template_id')),
+                                                is_array($get('parameters')) ? $get('parameters') : [],
+                                            ),
+                                            'emptyHint' => __('wba-filament::send_message.preview.no_template'),
+                                        ]),
+                                ]),
+                        ])->columnSpan(['default' => 1, 'lg' => 1]),
                     ]),
-
-                Layout\Section::make(__('wba-filament::send_message.sections.template'))
-                    ->schema([
-                        FormInputs\Select::make('template_id')
-                            ->label(__('wba-filament::send_message.fields.template'))
-                            ->options(function () {
-                                return WbaTemplate::active()
-                                    ->approved()
-                                    ->get()
-                                    ->mapWithKeys(fn (WbaTemplate $template) => [
-                                        $template->id => "{$template->name} ({$template->language})",
-                                    ]);
-                            })
-                            ->searchable()
-                            ->required()
-                            ->live()
-                            ->afterStateUpdated(fn () => $this->updatePreview()),
-
-                        FormInputs\Placeholder::make('template_body')
-                            ->label(__('wba-filament::templates.preview.body'))
-                            ->content(function (Get $get) {
-                                $template = WbaTemplate::find($get('template_id'));
-                                if (! $template) {
-                                    return new HtmlString('<span class="text-gray-400">'.__('wba-filament::send_message.preview.no_template').'</span>');
-                                }
-
-                                return new HtmlString('<div class="wba-template-body-preview">'.e($template->getBodyText()).'</div>');
-                            })
-                            ->visible(fn (Get $get) => $get('template_id')),
-
-                        FormInputs\TextInput::make('image_url')
-                            ->label(__('wba-filament::send_message.fields.image_url'))
-                            ->url()
-                            ->placeholder(__('wba-filament::send_message.fields.image_url_placeholder'))
-                            ->helperText(__('wba-filament::send_message.fields.image_url_help'))
-                            ->visible(fn (Get $get) => $get('template_id') && WbaTemplate::find($get('template_id'))?->hasImageHeader())
-                            ->required(fn (Get $get) => $get('template_id') && WbaTemplate::find($get('template_id'))?->hasImageHeader()),
-                    ]),
-
-                Layout\Section::make(__('wba-filament::send_message.sections.parameters'))
-                    ->schema(function (Get $get): array {
-                        $template = WbaTemplate::find($get('template_id'));
-                        if (! $template || empty($template->parameters)) {
-                            return [];
-                        }
-
-                        return collect($template->parameters)
-                            ->map(fn (array $param, int $index) => FormInputs\TextInput::make("parameters.{$index}")
-                                ->label($param['name'] ?? 'Parameter '.($index + 1))
-                                ->placeholder($param['placeholder'] ?? '')
-                                ->default($param['default_value'] ?? '')
-                                ->live(onBlur: true)
-                                ->afterStateUpdated(fn () => $this->updatePreview())
-                            )
-                            ->toArray();
-                    })
-                    ->visible(fn (Get $get) => $get('template_id') && ! empty(WbaTemplate::find($get('template_id'))?->parameters)),
-
-                Layout\Section::make(__('wba-filament::send_message.sections.scheduling'))
-                    ->schema([
-                        FormInputs\Toggle::make('schedule')
-                            ->label(__('wba-filament::send_message.fields.schedule'))
-                            ->live(),
-
-                        FormInputs\DateTimePicker::make('scheduled_at')
-                            ->label(__('wba-filament::send_message.fields.scheduled_at'))
-                            ->minDate(now())
-                            ->visible(fn (Get $get) => $get('schedule'))
-                            ->helperText(__('wba-filament::send_message.info.scheduling_help')),
-
-                        FormInputs\Placeholder::make('cancellation_info')
-                            ->hiddenLabel()
-                            ->content(new HtmlString(
-                                '<div class="wba-inline-note">'.
-                                '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" /></svg>'.
-                                '<span>'.
-                                __('wba-filament::send_message.info.cancellation_info', [
-                                    'minutes' => WbaPlugin::get()->getCancellationWindowMinutes(),
-                                ]).
-                                '</span>'.
-                                '</div>'
-                            )),
-                    ]),
-
-                Layout\Section::make(__('wba-filament::send_message.sections.preview'))
-                    ->schema([
-                        FormInputs\Placeholder::make('message_preview')
-                            ->label('')
-                            ->content(function () {
-                                if (! $this->preview) {
-                                    return new HtmlString('<span class="wba-inline-muted">'.__('wba-filament::send_message.preview.fill_parameters').'</span>');
-                                }
-
-                                return new HtmlString(
-                                    '<div class="wba-preview-card">'.
-                                    '<div class="wba-preview-card__row">'.
-                                    '<div class="wba-preview-card__avatar">'.
-                                    '<svg fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>'.
-                                    '</div>'.
-                                    '<div class="wba-preview-card__text">'.e($this->preview).'</div>'.
-                                    '</div>'.
-                                    '</div>'
-                                );
-                            }),
-                    ])
-                    ->visible(fn (Get $get) => $get('template_id')),
             ])
             ->statePath('data');
     }
 
-    public function updatePreview(): void
+    /**
+     * Build the live preview view data from the selected template, substituting
+     * filled-in parameter values into their placeholders. Unfilled placeholders
+     * stay visible as highlighted chips.
+     *
+     * @param  array<int|string, mixed>  $parameters
+     * @return array<string, mixed>
+     */
+    protected function buildPreviewData(?WbaTemplate $template, array $parameters): array
     {
-        $templateId = $this->data['template_id'] ?? null;
-        $parameters = $this->data['parameters'] ?? [];
-
-        if (! $templateId) {
-            $this->preview = null;
-
-            return;
-        }
-
-        $template = WbaTemplate::find($templateId);
         if (! $template) {
-            $this->preview = null;
-
-            return;
+            return [
+                'headerFormat' => null,
+                'headerText' => null,
+                'bodyText' => null,
+                'footerText' => null,
+                'buttons' => [],
+            ];
         }
 
-        // Convert parameters array to simple values array
+        $components = collect($template->components ?? []);
+        $header = $components->firstWhere('type', 'HEADER');
+        $paramDefs = array_values($template->parameters ?? []);
         $paramValues = array_values($parameters);
 
-        $this->preview = $template->generatePreview($paramValues);
+        $substitute = function (?string $text) use ($paramDefs, $paramValues): ?string {
+            if (blank($text)) {
+                return $text;
+            }
+
+            foreach ($paramDefs as $index => $param) {
+                $value = $paramValues[$index] ?? null;
+
+                if (filled($value) && ! empty($param['placeholder'])) {
+                    $text = str_replace($param['placeholder'], (string) $value, $text);
+                }
+            }
+
+            return $text;
+        };
+
+        return [
+            'headerFormat' => $header['format'] ?? null,
+            'headerText' => $substitute($header['text'] ?? null),
+            'bodyText' => $substitute($template->getBodyText()),
+            'footerText' => $components->firstWhere('type', 'FOOTER')['text'] ?? null,
+            'buttons' => $components->firstWhere('type', 'BUTTONS')['buttons'] ?? [],
+        ];
     }
 
     public function send(): void
@@ -274,7 +287,6 @@ class SendMessage extends Page implements HasForms
 
         // Reset form
         $this->form->fill();
-        $this->preview = null;
     }
 
     protected function formatPhone(string $phone): string
@@ -300,18 +312,4 @@ class SendMessage extends Page implements HasForms
         return $phone;
     }
 
-    protected function getFormActions(): array
-    {
-        return [
-            FormInputs\Actions\Action::make('preview')
-                ->label(__('wba-filament::send_message.actions.preview'))
-                ->action('updatePreview')
-                ->color('gray'),
-
-            FormInputs\Actions\Action::make('send')
-                ->label(__('wba-filament::send_message.actions.send'))
-                ->action('send')
-                ->color('primary'),
-        ];
-    }
 }

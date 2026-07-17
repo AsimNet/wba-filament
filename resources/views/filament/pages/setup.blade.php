@@ -5,6 +5,23 @@
             flex-direction: column;
             gap: 1.5rem;
         }
+        .wba-setup-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+            align-items: start;
+        }
+        @media (min-width: 1024px) {
+            .wba-setup-grid {
+                grid-template-columns: 2fr 1fr;
+            }
+        }
+        .wba-setup-col {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            min-width: 0;
+        }
         .wba-setup-banner {
             display: flex;
             align-items: center;
@@ -144,6 +161,8 @@
             </div>
         @endif
 
+        <div class="wba-setup-grid">
+        <div class="wba-setup-col">
         {{-- Connection status --}}
         <x-filament::section>
             <x-slot name="heading">{{ __('wba-filament::setup.sections.credentials') }}</x-slot>
@@ -285,7 +304,9 @@
                 </div>
             @endif
         </x-filament::section>
+        </div>
 
+        <div class="wba-setup-col">
         {{-- Queue worker health --}}
         <x-filament::section>
             <x-slot name="heading">{{ __('wba-filament::setup.sections.queue') }}</x-slot>
@@ -326,5 +347,7 @@
                 </form>
             @endif
         </x-filament::section>
+        </div>
+        </div>
     </div>
 </x-filament-panels::page>

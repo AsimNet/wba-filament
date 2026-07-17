@@ -2,8 +2,11 @@
 
 namespace Asimnet\WbaFilament\Tests\Feature;
 
+use Asimnet\WbaFilament\Filament\Pages\SendMessage;
+use Asimnet\WbaFilament\Filament\Resources\WbaMessageResource;
 use Asimnet\WbaFilament\Filament\Resources\WbaQuickReplyResource;
 use Asimnet\WbaFilament\Filament\Resources\WbaTemplateResource;
+use Asimnet\WbaFilament\Models\WbaTemplate;
 use Asimnet\WbaFilament\Tests\TestCase;
 use Filament\Schemas\Schema;
 
@@ -15,6 +18,44 @@ class FormPreviewRenderTest extends TestCase
         // declares its own, which would squeeze the CMS layout to half width.
         $this->assertTrue(WbaTemplateResource::form(Schema::make())->hasCustomColumns());
         $this->assertTrue(WbaQuickReplyResource::form(Schema::make())->hasCustomColumns());
+        $this->assertTrue(WbaMessageResource::infolist(Schema::make())->hasCustomColumns());
+    }
+
+    public function test_template_preview_supports_custom_empty_hint(): void
+    {
+        $html = view('wba-filament::components.template-form-preview', [
+            'emptyHint' => 'Pick a template first.',
+        ])->render();
+
+        $this->assertStringContainsString('Pick a template first.', $html);
+    }
+
+    public function test_send_message_preview_data_substitutes_only_filled_parameters(): void
+    {
+        $template = new WbaTemplate;
+        $template->components = [
+            ['type' => 'HEADER', 'format' => 'TEXT', 'text' => 'Hi {{1}}'],
+            ['type' => 'BODY', 'text' => 'Hello {{1}}, your order {{2}} is ready.'],
+            ['type' => 'FOOTER', 'text' => 'Thanks'],
+            ['type' => 'BUTTONS', 'buttons' => [['type' => 'QUICK_REPLY', 'text' => 'OK']]],
+        ];
+        $template->parameters = [
+            ['placeholder' => '{{1}}', 'name' => 'name'],
+            ['placeholder' => '{{2}}', 'name' => 'order'],
+        ];
+
+        $method = new \ReflectionMethod(SendMessage::class, 'buildPreviewData');
+        $data = $method->invoke(new SendMessage, $template, ['Ahmed', '']);
+
+        $this->assertSame('TEXT', $data['headerFormat']);
+        $this->assertSame('Hi Ahmed', $data['headerText']);
+        $this->assertSame('Hello Ahmed, your order {{2}} is ready.', $data['bodyText']);
+        $this->assertSame('Thanks', $data['footerText']);
+        $this->assertCount(1, $data['buttons']);
+
+        $empty = $method->invoke(new SendMessage, null, []);
+        $this->assertNull($empty['bodyText']);
+        $this->assertSame([], $empty['buttons']);
     }
 
     public function test_quick_reply_preview_renders_with_formatting(): void
