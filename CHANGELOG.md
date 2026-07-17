@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.3.0](https://github.com/AsimNet/wba-filament/compare/v3.2.0...v3.3.0) (2026-07-17)
+
+
+### Features
+
+* CMS-style message view, send message, and setup pages ([3de7a8a](https://github.com/AsimNet/wba-filament/commit/3de7a8ac0c333fb7b200cd06fc4e6de623666b1b))
+* redesign message view, send message, and setup pages with CMS-style layout ([53982f9](https://github.com/AsimNet/wba-filament/commit/53982f9e36a68a41d43e4a59c210f5b217c6db93))
+
+
+### Bug Fixes
+
+* render CMS form layout at full page width and polish preview RTL ([43757bc](https://github.com/AsimNet/wba-filament/commit/43757bc299143764f7b5ce88ec3d6809b082ea52))
+* render CMS form layout at full page width and polish preview RTL ([70b4dc8](https://github.com/AsimNet/wba-filament/commit/70b4dc8163132dc5607af8392899823d270c3c2a))
+
 ## [3.2.0](https://github.com/AsimNet/wba-filament/compare/v3.1.0...v3.2.0) (2026-07-17)
 
 
