@@ -71,7 +71,7 @@
             @if($hasContent)
                 <div class="wba-fp-bubble">
                     @if($headerFormat === 'TEXT' && filled($headerText))
-                        <div class="wba-fp-header-text">{!! $wbaFormat($headerText) !!}</div>
+                        <div class="wba-fp-header-text" dir="auto">{!! $wbaFormat($headerText) !!}</div>
                     @elseif(array_key_exists($headerFormat, $mediaIcons))
                         <div class="wba-fp-media">
                             <span class="wba-fp-media-icon">{!! $mediaIcons[$headerFormat] !!}</span>
@@ -80,11 +80,11 @@
                     @endif
 
                     @if(filled($bodyText))
-                        <div class="wba-fp-body">{!! $wbaFormat($bodyText) !!}</div>
+                        <div class="wba-fp-body" dir="auto">{!! $wbaFormat($bodyText) !!}</div>
                     @endif
 
                     @if(filled($footerText))
-                        <div class="wba-fp-footer">{{ $footerText }}</div>
+                        <div class="wba-fp-footer" dir="auto">{{ $footerText }}</div>
                     @endif
 
                     <div class="wba-fp-time">{{ now()->format('H:i') }}</div>
@@ -118,6 +118,8 @@
 
 <style>
     .wba-fp-phone {
+        max-width: 340px;
+        margin-inline: auto;
         border-radius: 14px;
         overflow: hidden;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
@@ -144,9 +146,11 @@
     .wba-fp-bubble {
         background-color: #fff;
         border-radius: 8px;
-        border-top-left-radius: 0;
+        border-start-start-radius: 0;
         padding: 8px 10px 6px;
         max-width: 92%;
+        width: fit-content;
+        min-width: 60%;
         box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
     }
     .dark .wba-fp-bubble { background-color: #202c33; }

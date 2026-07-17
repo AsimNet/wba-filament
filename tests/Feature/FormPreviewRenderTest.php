@@ -2,10 +2,21 @@
 
 namespace Asimnet\WbaFilament\Tests\Feature;
 
+use Asimnet\WbaFilament\Filament\Resources\WbaQuickReplyResource;
+use Asimnet\WbaFilament\Filament\Resources\WbaTemplateResource;
 use Asimnet\WbaFilament\Tests\TestCase;
+use Filament\Schemas\Schema;
 
 class FormPreviewRenderTest extends TestCase
 {
+    public function test_forms_declare_custom_columns_so_pages_render_full_width(): void
+    {
+        // Resource pages force columns(2) on the root schema unless the form
+        // declares its own, which would squeeze the CMS layout to half width.
+        $this->assertTrue(WbaTemplateResource::form(Schema::make())->hasCustomColumns());
+        $this->assertTrue(WbaQuickReplyResource::form(Schema::make())->hasCustomColumns());
+    }
+
     public function test_quick_reply_preview_renders_with_formatting(): void
     {
         $html = view('wba-filament::components.quick-reply-form-preview', [

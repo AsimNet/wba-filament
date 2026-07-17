@@ -67,7 +67,9 @@ class WbaTemplateResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
+        // Declare custom columns: without this, resource pages force a 2-column
+        // root grid and the layout below renders at half the page width.
+        return $schema->columns(1)->components([
             Layout\Grid::make(['default' => 1, 'lg' => 3])
                 ->schema([
                     // ---- Main editor column ----
