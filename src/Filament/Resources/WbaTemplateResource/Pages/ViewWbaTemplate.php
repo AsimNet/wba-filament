@@ -5,12 +5,15 @@ namespace Asimnet\WbaFilament\Filament\Resources\WbaTemplateResource\Pages;
 use Asimnet\WbaFilament\Filament\Resources\WbaTemplateResource;
 use Asimnet\WbaFilament\Services\MetaApiClient;
 use Filament\Actions;
+use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
@@ -84,14 +87,125 @@ class ViewWbaTemplate extends ViewRecord
 
     public function infolist(Schema $schema): Schema
     {
-        return $schema
-            ->components([
-                Section::make(__('wba-filament::analytics.template_analytics'))
-                    ->description(__('wba-filament::analytics.periods.last_7_days'))
-                    ->schema($this->getAnalyticsSchema())
-                    ->collapsible()
-                    ->visible(fn () => $this->hasTemplateAnalytics()),
-            ]);
+        // Declare custom columns: without this, resource pages force a 2-column
+        // root grid and the layout below renders at half the page width.
+        return $schema->columns(1)->components([
+            Grid::make(['default' => 1, 'lg' => 3])
+                ->schema([
+                    // ---- Main column: rendered template + analytics ----
+                    Group::make([
+                        Section::make(__('wba-filament::templates.preview.title'))
+                            ->icon('heroicon-o-device-phone-mobile')
+                            ->schema([
+                                View::make('wba-filament::components.template-form-preview')
+                                    ->viewData(fn () => [
+                                        ...$this->getTemplatePreviewData(),
+                                        'emptyHint' => __('wba-filament::templates.preview.no_content'),
+                                    ]),
+                            ]),
+
+                        Section::make(__('wba-filament::analytics.template_analytics'))
+                            ->description(__('wba-filament::analytics.periods.last_7_days'))
+                            ->icon('heroicon-o-chart-bar')
+                            ->schema(fn (): array => $this->getAnalyticsSchema())
+                            ->collapsible()
+                            ->visible(fn () => $this->hasTemplateAnalytics()),
+                    ])->columnSpan(['default' => 1, 'lg' => 2]),
+
+                    // ---- Sidebar column: template details ----
+                    Group::make([
+                        Section::make(__('wba-filament::templates.sections.details'))
+                            ->icon('heroicon-o-identification')
+                            ->schema([
+                                TextEntry::make('name')
+                                    ->label(__('wba-filament::templates.fields.name'))
+                                    ->weight('bold'),
+
+                                TextEntry::make('meta_template_name')
+                                    ->label(__('wba-filament::templates.fields.meta_template_name'))
+                                    ->fontFamily('mono')
+                                    ->copyable(),
+
+                                TextEntry::make('language')
+                                    ->label(__('wba-filament::templates.fields.language'))
+                                    ->badge()
+                                    ->formatStateUsing(fn (string $state): string => __("wba-filament::wba.languages.{$state}")),
+
+                                TextEntry::make('category')
+                                    ->label(__('wba-filament::templates.fields.category'))
+                                    ->badge()
+                                    ->placeholder('-'),
+
+                                TextEntry::make('status')
+                                    ->label(__('wba-filament::templates.fields.status'))
+                                    ->badge()
+                                    ->color(fn (string $state): string => match ($state) {
+                                        'APPROVED' => 'success',
+                                        'PENDING' => 'warning',
+                                        'REJECTED' => 'danger',
+                                        default => 'gray',
+                                    })
+                                    ->formatStateUsing(fn (string $state): string => __('wba-filament::wba.template_status.'.strtolower($state))),
+
+                                TextEntry::make('quality_score')
+                                    ->label(__('wba-filament::templates.fields.quality_score'))
+                                    ->badge()
+                                    ->color(fn (?string $state): string => match ($state) {
+                                        'GREEN' => 'success',
+                                        'YELLOW' => 'warning',
+                                        'RED' => 'danger',
+                                        default => 'gray',
+                                    })
+                                    ->formatStateUsing(fn (?string $state): string => __('wba-filament::templates.quality_scores.'.strtolower($state ?? 'unknown')))
+                                    ->placeholder(__('wba-filament::templates.quality_scores.unknown')),
+
+                                IconEntry::make('is_active')
+                                    ->label(__('wba-filament::templates.fields.is_active'))
+                                    ->boolean(),
+                            ]),
+
+                        Section::make(__('wba-filament::templates.sections.usage_stats'))
+                            ->icon('heroicon-o-clock')
+                            ->schema([
+                                TextEntry::make('messages_count')
+                                    ->label(__('wba-filament::templates.fields.messages_count'))
+                                    ->state(fn (): string => number_format($this->record->messages()->count())),
+
+                                TextEntry::make('synced_at')
+                                    ->label(__('wba-filament::templates.fields.synced_at'))
+                                    ->dateTime()
+                                    ->placeholder('-'),
+
+                                TextEntry::make('created_at')
+                                    ->label(__('wba-filament::templates.fields.created_at'))
+                                    ->dateTime(),
+
+                                TextEntry::make('updated_at')
+                                    ->label(__('wba-filament::templates.fields.updated_at'))
+                                    ->dateTime(),
+                            ]),
+                    ])->columnSpan(['default' => 1, 'lg' => 1]),
+                ]),
+        ]);
+    }
+
+    /**
+     * Build the WhatsApp preview view data from the record's Meta components.
+     *
+     * @return array<string, mixed>
+     */
+    protected function getTemplatePreviewData(): array
+    {
+        $components = collect($this->record->components ?? []);
+        $header = $components->firstWhere('type', 'HEADER');
+
+        return [
+            'headerFormat' => $header['format'] ?? null,
+            'headerText' => $header['text'] ?? null,
+            'bodyText' => $components->firstWhere('type', 'BODY')['text'] ?? null,
+            'footerText' => $components->firstWhere('type', 'FOOTER')['text'] ?? null,
+            'buttons' => $components->firstWhere('type', 'BUTTONS')['buttons'] ?? [],
+        ];
     }
 
     protected function hasTemplateAnalytics(): bool
