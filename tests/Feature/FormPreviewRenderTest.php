@@ -6,6 +6,7 @@ use Asimnet\WbaFilament\Filament\Pages\SendMessage;
 use Asimnet\WbaFilament\Filament\Resources\WbaMessageResource;
 use Asimnet\WbaFilament\Filament\Resources\WbaQuickReplyResource;
 use Asimnet\WbaFilament\Filament\Resources\WbaTemplateResource;
+use Asimnet\WbaFilament\Filament\Resources\WbaTemplateResource\Pages\ViewWbaTemplate;
 use Asimnet\WbaFilament\Models\WbaTemplate;
 use Asimnet\WbaFilament\Tests\TestCase;
 use Filament\Schemas\Schema;
@@ -19,6 +20,7 @@ class FormPreviewRenderTest extends TestCase
         $this->assertTrue(WbaTemplateResource::form(Schema::make())->hasCustomColumns());
         $this->assertTrue(WbaQuickReplyResource::form(Schema::make())->hasCustomColumns());
         $this->assertTrue(WbaMessageResource::infolist(Schema::make())->hasCustomColumns());
+        $this->assertTrue((new ViewWbaTemplate)->infolist(Schema::make())->hasCustomColumns());
     }
 
     public function test_template_preview_supports_custom_empty_hint(): void

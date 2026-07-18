@@ -15,6 +15,7 @@ return [
         'usage_stats' => 'Usage Statistics',
         'settings' => 'Settings',
         'live_preview' => 'Live Preview',
+        'details' => 'Details',
     ],
     'fields' => [
         'name' => 'Template Name',

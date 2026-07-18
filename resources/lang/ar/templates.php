@@ -26,6 +26,7 @@ return [
         'usage_stats' => 'إحصائيات الاستخدام',
         'settings' => 'الإعدادات',
         'live_preview' => 'معاينة مباشرة',
+        'details' => 'التفاصيل',
     ],
 
     /*
