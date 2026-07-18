@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.4.0](https://github.com/AsimNet/wba-filament/compare/v3.3.0...v3.4.0) (2026-07-18)
+
+
+### Features
+
+* CMS-style template view page at full width ([5fc0fe1](https://github.com/AsimNet/wba-filament/commit/5fc0fe1cb92fe4d88c8b6f6b3ccfb48c895db8ef))
+* redesign template view page with CMS-style layout at full width ([cb75c74](https://github.com/AsimNet/wba-filament/commit/cb75c7443195a7422ea0367f7c774f07f5ef60c9))
+
 ## [3.3.0](https://github.com/AsimNet/wba-filament/compare/v3.2.0...v3.3.0) (2026-07-17)
 
 
