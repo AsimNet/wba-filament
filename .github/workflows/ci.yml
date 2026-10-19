@@ -10,7 +10,7 @@ on:
 jobs:
   tests:
     name: PHP ${{ matrix.php }} (install + lint + tests)
-    runs-on: ubuntu-latest
+    runs-on: pve
     strategy:
       fail-fast: false
       matrix:
