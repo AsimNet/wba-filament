@@ -16,3 +16,10 @@
 /.cursorrules       export-ignore
 /.idea              export-ignore
 /.DS_Store          export-ignore
+/CHANGELOG.md                   export-ignore
+/.commitlintrc.yml              export-ignore
+/release-please-config.json     export-ignore
+/.release-please-manifest.json  export-ignore
+/.editorconfig                  export-ignore
+/.vscode                        export-ignore
+/phpunit.xml.dist               export-ignore
