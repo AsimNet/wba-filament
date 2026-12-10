@@ -21,4 +21,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: wagoid/commitlint-github-action@b948419dd99f3fd78a6548d48f94e3df7f6bf3ed # v6.2.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      # Runs commitlint from npm (exact versions) rather than the Docker-based
+      # wagoid/commitlint-github-action, so the job doesn't need a Docker
+      # daemon on the self-hosted runner.
+      - name: Install commitlint
+        run: |
+          mkdir -p "$RUNNER_TEMP/commitlint"
+          cd "$RUNNER_TEMP/commitlint"
+          echo '{"private":true}' > package.json
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund \
+            @commitlint/cli@21.3.0 @commitlint/config-conventional@21.3.0
+      - name: Lint the PR's commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: '"$RUNNER_TEMP/commitlint/node_modules/.bin/commitlint" --from "$BASE_SHA" --to "$HEAD_SHA" --verbose'
