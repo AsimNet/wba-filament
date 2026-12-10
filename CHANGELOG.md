@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.5.0](https://github.com/AsimNet/wba-filament/compare/v3.4.0...v3.5.0) (2026-12-10)
+
+
+### Features
+
+* support Laravel 13 ([a00fc8b](https://github.com/AsimNet/wba-filament/commit/a00fc8b33a87049ba3ca978210e9affbc1ea0708))
+* support Laravel 13; pin actions, add Dependabot and SECURITY.md (Plumb) ([0655a69](https://github.com/AsimNet/wba-filament/commit/0655a69900f871cdb2b527df803f1ae65a6985b5))
+
 ## [3.4.0](https://github.com/AsimNet/wba-filament/compare/v3.3.0...v3.4.0) (2026-07-18)
 
 
