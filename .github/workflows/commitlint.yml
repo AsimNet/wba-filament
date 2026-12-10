@@ -11,9 +11,14 @@ permissions:
 jobs:
   commitlint:
     name: Lint commit messages
+    # Dependabot writes its own commit bodies (long release-note lines), which
+    # config-conventional's line-length rules reject. Its titles already
+    # follow the conventional format via dependabot.yml.
+    if: github.actor != 'dependabot[bot]'
     runs-on: pve
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: wagoid/commitlint-github-action@v6
+          persist-credentials: false
+      - uses: wagoid/commitlint-github-action@b948419dd99f3fd78a6548d48f94e3df7f6bf3ed # v6.2.1
