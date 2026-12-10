@@ -21,7 +21,7 @@ WBA Filament is commercial software distributed through the private schemava.dev
 ## Requirements
 
 - PHP 8.2+
-- Laravel 11.x or 12.x
+- Laravel 11.x, 12.x or 13.x
 - Filament 5.x
 - Redis (optional — recommended for high-volume queues)
 
